@@ -1,8 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import './feature-hub.css'
 
-type HubTab = 'compare' | 'account' | 'verify' | 'driver'
-type AuthMode = 'login' | 'register'
+type HubTab = 'compare' | 'verify' | 'driver'
 type SortMode = 'recommended' | 'cheapest' | 'fastest' | 'seats' | 'reliable'
 
 type TripLite = {
@@ -83,7 +82,6 @@ type InstallPromptEvent = Event & {
 }
 
 const cities = ['Dhaka', 'Chattogram', 'Sylhet', 'Rajshahi', "Cox's Bazar"]
-const passengerTokenKey = 'busbd_passenger_token'
 const driverTokenKey = 'busbd_driver_token'
 
 const money = (value: number | string) => `৳${Number(value || 0).toLocaleString('en-BD')}`
@@ -175,7 +173,7 @@ export default function FeatureHub() {
         <span>◎</span><b>Feature hub</b><i />
       </button>
       <button onClick={() => { setTab('compare'); setOpen(true) }} title="Compare live trips">⇄</button>
-      <button onClick={() => { setTab('account'); setOpen(true) }} title="Passenger account">♙</button>
+      <button onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('busbd:navigate', { detail: '/account' })) }} title="Passenger account">♙</button>
       <button onClick={() => { setTab('verify'); setOpen(true) }} title="Verify ticket">▣</button>
     </div>
 
@@ -188,7 +186,7 @@ export default function FeatureHub() {
 
         <nav className="feature-hub-tabs" aria-label="Feature hub sections">
           <button className={tab === 'compare' ? 'active' : ''} onClick={() => setTab('compare')}>Smart compare</button>
-          <button className={tab === 'account' ? 'active' : ''} onClick={() => setTab('account')}>Passenger account</button>
+          <button onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('busbd:navigate', { detail: '/account' })) }}>Passenger account</button>
           <button className={tab === 'verify' ? 'active' : ''} onClick={() => setTab('verify')}>Ticket verifier</button>
           <button className={tab === 'driver' ? 'active' : ''} onClick={() => setTab('driver')}>Driver workspace</button>
         </nav>
@@ -197,7 +195,6 @@ export default function FeatureHub() {
           {message && <div className="hub-message">✓ {message}</div>}
           {error && <div className="hub-message error">! {error}</div>}
           {tab === 'compare' && <ComparePanel notify={notify} close={() => setOpen(false)} />}
-          {tab === 'account' && <PassengerAccount notify={notify} />}
           {tab === 'verify' && <TicketVerifier notify={notify} />}
           {tab === 'driver' && <DriverWorkspace notify={notify} />}
         </div>
@@ -268,142 +265,6 @@ function ComparePanel({ notify, close }: { notify: (text: string, tone?: 'normal
         <div className="compare-price"><strong>{money(trip.fare)}</strong><button onClick={() => choose(trip)}>Choose →</button></div>
       </article>)}
       {!loading && !sorted.length && <div className="hub-empty">Search a route to compare live departures.</div>}
-    </div>
-  </div>
-}
-
-function PassengerAccount({ notify }: { notify: (text: string, tone?: 'normal' | 'error') => void }) {
-  const [authMode, setAuthMode] = useState<AuthMode>('login')
-  const [authToken, setAuthToken] = useState(() => localStorage.getItem(passengerTokenKey) || '')
-  const [user, setUser] = useState<PassengerUser | null>(null)
-  const [bookings, setBookings] = useState<BookingLite[]>([])
-  const [loading, setLoading] = useState(false)
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [phone, setPhone] = useState('')
-  const [emergencyContact, setEmergencyContact] = useState('')
-  const [preferredLanguage, setPreferredLanguage] = useState('EN')
-
-  const loadAccount = async (tokenValue = authToken) => {
-    if (!tokenValue) return
-    setLoading(true)
-    try {
-      const [profile, wallet] = await Promise.all([
-        request<PassengerUser>('/api/auth/me', {}, tokenValue),
-        request<BookingLite[]>('/api/bookings', {}, tokenValue)
-      ])
-      if (profile.role !== 'PASSENGER') throw new Error('Use a passenger account in this section.')
-      setUser(profile)
-      setName(profile.name || '')
-      setEmail(profile.email || '')
-      setPhone(profile.phone || '')
-      setEmergencyContact(profile.emergencyContact || '')
-      setPreferredLanguage(profile.preferredLanguage || 'EN')
-      setBookings(wallet)
-    } catch (cause) {
-      localStorage.removeItem(passengerTokenKey)
-      setAuthToken('')
-      setUser(null)
-      notify((cause as Error).message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => { if (authToken) loadAccount(authToken) }, [])
-
-  const authenticate = async (event: FormEvent) => {
-    event.preventDefault()
-    setLoading(true)
-    try {
-      const result = authMode === 'register'
-        ? await request<{ token: string; user: PassengerUser; message: string }>('/api/auth/register', { method: 'POST', body: JSON.stringify({ fullName: name, email, password, phone, preferredLanguage }) })
-        : await request<{ token: string; user: PassengerUser; message?: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
-      if (result.user.role !== 'PASSENGER') throw new Error('This workspace is for passenger accounts.')
-      localStorage.setItem(passengerTokenKey, result.token)
-      setAuthToken(result.token)
-      setUser(result.user)
-      setPassword('')
-      await loadAccount(result.token)
-      notify(result.message || 'Passenger account connected.')
-    } catch (cause) {
-      notify((cause as Error).message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const updateProfile = async (event: FormEvent) => {
-    event.preventDefault()
-    setLoading(true)
-    try {
-      const updated = await request<PassengerUser>('/api/auth/me', { method: 'PUT', body: JSON.stringify({ fullName: name, phone, emergencyContact, preferredLanguage }) }, authToken)
-      setUser(updated)
-      notify('Passenger profile updated.')
-    } catch (cause) {
-      notify((cause as Error).message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const cancelBooking = async (reference: string) => {
-    if (!window.confirm(`Cancel booking ${reference}?`)) return
-    setLoading(true)
-    try {
-      const updated = await request<BookingLite>(`/api/bookings/${reference}/cancel`, { method: 'POST', body: JSON.stringify({ reason: 'Passenger account cancellation' }) }, authToken)
-      setBookings(current => current.map(item => item.reference === reference ? updated : item))
-      notify(`Booking ${reference} cancelled. Refund status updated.`)
-    } catch (cause) {
-      notify((cause as Error).message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const logout = () => {
-    localStorage.removeItem(passengerTokenKey)
-    setAuthToken('')
-    setUser(null)
-    setBookings([])
-    setPassword('')
-    notify('Passenger account signed out.')
-  }
-
-  if (!user) return <div className="hub-panel account-auth">
-    <div className="hub-panel-title"><div><span>Passenger identity</span><h3>{authMode === 'login' ? 'Open your journey wallet' : 'Create a passenger account'}</h3><p>Use a verified account to manage profiles, tickets, cancellations and refunds.</p></div></div>
-    <div className="auth-mode-switch"><button className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>Sign in</button><button className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>Register</button></div>
-    <form className="hub-form" onSubmit={authenticate}>
-      {authMode === 'register' && <label>Full name<input required value={name} onChange={event => setName(event.target.value)} /></label>}
-      <label>Email<input required type="email" value={email} onChange={event => setEmail(event.target.value)} /></label>
-      <label>Password<input required minLength={8} type="password" value={password} onChange={event => setPassword(event.target.value)} /></label>
-      {authMode === 'register' && <><label>Phone<input value={phone} onChange={event => setPhone(event.target.value)} /></label><label>Language<select value={preferredLanguage} onChange={event => setPreferredLanguage(event.target.value)}><option value="EN">English</option><option value="BN">বাংলা</option></select></label></>}
-      <button className="hub-primary" disabled={loading}>{loading ? 'Connecting…' : authMode === 'login' ? 'Sign in →' : 'Create account →'}</button>
-    </form>
-  </div>
-
-  return <div className="hub-panel">
-    <div className="account-summary"><div className="account-avatar">{user.name.slice(0, 1).toUpperCase()}</div><div><span>Passenger account</span><h3>{user.name}</h3><p>{user.email} · {user.emailVerified ? 'Verified' : 'Verification pending'}</p></div><button onClick={logout}>Sign out</button></div>
-    <div className="account-grid">
-      <form className="hub-form account-profile" onSubmit={updateProfile}>
-        <div className="hub-panel-title compact"><div><span>Profile</span><h3>Travel details</h3></div></div>
-        <label>Full name<input required value={name} onChange={event => setName(event.target.value)} /></label>
-        <label>Phone<input value={phone} onChange={event => setPhone(event.target.value)} /></label>
-        <label>Emergency contact<input value={emergencyContact} onChange={event => setEmergencyContact(event.target.value)} /></label>
-        <label>Preferred language<select value={preferredLanguage} onChange={event => setPreferredLanguage(event.target.value)}><option value="EN">English</option><option value="BN">বাংলা</option></select></label>
-        <button className="hub-primary" disabled={loading}>Save profile →</button>
-      </form>
-      <section className="account-wallet">
-        <div className="hub-panel-title compact"><div><span>Digital wallet</span><h3>My bookings</h3></div><button className="hub-text-button" onClick={() => loadAccount()}>Refresh</button></div>
-        <div className="wallet-list">
-          {bookings.map(booking => <article className="wallet-ticket" key={booking.reference}>
-            <div><span>{booking.status}</span><strong>{booking.origin} → {booking.destination}</strong><p>{dateLabel(booking.departureTime)} · Seats {booking.seats.join(', ')}</p></div>
-            <div><b>{money(booking.totalAmount)}</b><small>{booking.reference}</small>{booking.status !== 'CANCELLED' && <button onClick={() => cancelBooking(booking.reference)}>Cancel</button>}</div>
-          </article>)}
-          {!bookings.length && <div className="hub-empty">Bookings made with {user.email} will appear here.</div>}
-        </div>
-      </section>
     </div>
   </div>
 }

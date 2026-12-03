@@ -26,6 +26,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/",
                                 "/index.html",
+                                "/login", "/register", "/account", "/operations", "/trips", "/support", "/tracking", "/dashboard", "/booking/**",
                                 "/assets/**",
                                 "/app/**",
                                 "/favicon.svg",
@@ -34,7 +35,7 @@ public class SecurityConfig {
                                 "/deployment.json",
                                 "/error"
                         ).permitAll()
-                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/public/**", "/ws/**").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/options", "/api/auth/demo/**", "/api/public/**", "/ws/**").permitAll()
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

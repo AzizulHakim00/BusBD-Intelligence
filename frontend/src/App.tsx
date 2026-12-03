@@ -1,8 +1,15 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { api, saveToken, token } from './api'
 import type { Location, Seat, Trip, User } from './types'
+import AuthPage from './AuthPage'
+import AccountV23 from './v23/AccountV23'
+import ExperienceLayer from './experience/ExperienceLayer'
+import FeatureHub from './features/FeatureHub'
+import './v23.css'
 
-type Page = 'search' | 'tracking' | 'trips' | 'support' | 'operations'
+type Page = 'search' | 'tracking' | 'trips' | 'support' | 'operations' | 'login' | 'register' | 'account'
+const operationalRoles = new Set(['SUPER_ADMIN', 'OPERATOR_STAFF', 'FLEET_MANAGER', 'SUPPORT_AGENT'])
+const pageFromPath = (): Page => { const path = window.location.pathname.slice(1); return ['tracking','trips','support','operations','login','register','account'].includes(path) ? path as Page : 'search' }
 type Notice = { text: string; tone?: 'normal' | 'error' }
 
 type BookingView = {
@@ -38,48 +45,67 @@ const operatorCode = (name: string) => name.split(/\s+/).map(part => part[0]).jo
 const delayLabel = (risk: number) => risk <= .15 ? 'Low' : risk <= .35 ? 'Medium' : 'High'
 
 export default function App() {
-  const [page, setPage] = useState<Page>('search')
+  const [page, setPage] = useState<Page>(pageFromPath)
   const [user, setUser] = useState<User | null>(null)
-  const [loginOpen, setLoginOpen] = useState(false)
+  const [sessionLoading, setSessionLoading] = useState(!!token())
   const [notice, setNotice] = useState<Notice | null>(null)
   const [language, setLanguage] = useState<'EN' | 'বাংলা'>('EN')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    if (!token()) return
-    api.me().then(setUser).catch(() => saveToken(null))
+  const navigate = useCallback((path: string) => {
+    window.history.pushState({}, '', path)
+    setPage(pageFromPath())
+    window.scrollTo({ top: 0 })
   }, [])
-
-  const go = (next: Page) => {
-    if (next === 'operations' && !user) {
-      setLoginOpen(true)
-      return
-    }
-    setPage(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const showNotice = (text: string, tone: Notice['tone'] = 'normal') => {
+  useEffect(() => {
+    const back = () => setPage(pageFromPath())
+    const external = (event: Event) => navigate((event as CustomEvent<string>).detail)
+    window.addEventListener('popstate', back)
+    window.addEventListener('busbd:navigate', external)
+    return () => { window.removeEventListener('popstate', back); window.removeEventListener('busbd:navigate', external) }
+  }, [navigate])
+  useEffect(() => {
+    const initialToken = token()
+    if (!initialToken) return
+    let active = true
+    api.me().then(value => { if (active && token() === initialToken) setUser(value) }).catch(() => { if (active && token() === initialToken) saveToken(null) }).finally(() => { if (active) setSessionLoading(false) })
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    if (sessionLoading) return
+    if (page === 'account' && !user) navigate('/login')
+    if (page === 'operations' && (!user || !operationalRoles.has(user.role))) navigate(user ? '/account' : '/login')
+  }, [page, user, sessionLoading, navigate])
+  const go = (next: Page) => navigate(next === 'search' ? '/' : `/${next}`)
+  const logout = () => { saveToken(null); setUser(null); navigate('/login') }
+  const showNotice = useCallback((text: string, tone: Notice['tone'] = 'normal') => {
     setNotice({ text, tone })
     window.setTimeout(() => setNotice(current => current?.text === text ? null : current), 5000)
+  }, [])
+  const authenticated = (result: {token: string; user: User}) => {
+    saveToken(result.token); setUser(result.user)
+    navigate(operationalRoles.has(result.user.role) ? '/operations' : '/account')
   }
-
+  if (page === 'login' || page === 'register') return <AuthPage mode={page} navigate={navigate} onSuccess={authenticated} />
   return (
     <main className="site-shell">
       {busy && <div className="loading-line" />}
-      <Topbar page={page} language={language} setLanguage={setLanguage} go={go} />
+      <Topbar page={page} language={language} setLanguage={setLanguage} go={go} user={user} />
       {notice && <div className="notice-bar"><span>{notice.text}</span><button onClick={() => setNotice(null)}>×</button></div>}
       {page === 'search' && <SearchPage go={go} showNotice={showNotice} setBusy={setBusy} />}
       {page === 'tracking' && <TrackingPage onBack={() => go('search')} />}
       {page === 'trips' && <TripsPage showNotice={showNotice} setBusy={setBusy} />}
       {page === 'support' && <SupportPage showNotice={showNotice} setBusy={setBusy} />}
-      {page === 'operations' && user && <OperationsPage user={user} onExit={() => go('search')} onLogout={() => { saveToken(null); setUser(null); setPage('search') }} />}
-      {loginOpen && <LoginDialog onClose={() => setLoginOpen(false)} onSuccess={(loggedIn) => { setUser(loggedIn); setLoginOpen(false); setPage('operations') }} setBusy={setBusy} />}
+      {page === 'operations' && user && operationalRoles.has(user.role) && <OperationsPage user={user} onExit={() => go('search')} onLogout={logout} />}
+      {sessionLoading && (page === 'account' || page === 'operations') && <p role="status">Loading your account…</p>}
+      {page === 'account' && user && <section className="auth-account"><header><h1>My account</h1><button onClick={logout}>Sign out</button></header><AccountV23 user={user} onAuth={authenticated} setUser={setUser} message={(text, error) => showNotice(text, error ? 'error' : 'normal')} /></section>}
+      <ExperienceLayer />
+      <FeatureHub />
     </main>
   )
 }
 
-function Topbar({ page, language, setLanguage, go }: { page: Page; language: 'EN' | 'বাংলা'; setLanguage: (value: 'EN' | 'বাংলা') => void; go: (page: Page) => void }) {
+function Topbar({ page, language, setLanguage, go, user }: { user: User | null; page: Page; language: 'EN' | 'বাংলা'; setLanguage: (value: 'EN' | 'বাংলা') => void; go: (page: Page) => void }) {
   return <header className="topbar">
     <button className="brand" onClick={() => go('search')} aria-label="BusBD home">
       <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
@@ -90,6 +116,7 @@ function Topbar({ page, language, setLanguage, go }: { page: Page; language: 'EN
     </nav>
     <div className="header-actions">
       <button className="language" onClick={() => setLanguage(language === 'EN' ? 'বাংলা' : 'EN')}><span aria-hidden="true">◎</span> {language === 'EN' ? 'বাংলা / EN' : 'EN / বাংলা'}</button>
+      <button className="language" onClick={() => go(user ? 'account' : 'login')}>{user ? 'My account' : 'Sign in'}</button>
       <button className="ops-button" onClick={() => go('operations')}><span className="live-dot" /> Operations</button>
     </div>
   </header>
@@ -297,19 +324,6 @@ function SupportPage({ showNotice, setBusy }: { showNotice: (message: string, to
     finally { setBusy(false) }
   }
   return <section className="portal-page"><div className="portal-card"><div className="portal-title"><div><span className="eyebrow">Passenger care</span><h1>How can we help?</h1><p>Get help with tickets, refunds, lost items and trip problems.</p></div></div><div className="support-grid"><form className="form-stack" onSubmit={submit}><label>Email<input type="email" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Category<select value={category} onChange={event => setCategory(event.target.value)}><option>General support</option><option>Refund</option><option>Lost and found</option><option>Payment issue</option><option>Driver or safety report</option></select></label><label>Message<textarea required value={message} onChange={event => setMessage(event.target.value)} placeholder="Describe what happened" /></label><button className="primary-action">Submit case →</button></form><div className="support-options"><div className="support-option"><b>✦ AI case classification</b><p>Your message is classified as refund, lost-and-found or general support for faster routing.</p></div><div className="support-option"><b>◎ Bangla / English ready</b><p>The support workflow accepts either language. OpenAI assistance remains optional and server-side.</p></div><div className="support-option"><b>⌁ Audit-safe workflow</b><p>Every operational action can be recorded through the Spring Boot audit service.</p></div></div></div></div></section>
-}
-
-function LoginDialog({ onClose, onSuccess, setBusy }: { onClose: () => void; onSuccess: (user: User) => void; setBusy: (busy: boolean) => void }) {
-  const [email, setEmail] = useState('admin@busbd.local')
-  const [password, setPassword] = useState('Admin123!')
-  const [error, setError] = useState('')
-  const login = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true); setError('')
-    try { const result = await api.login(email, password); saveToken(result.token); onSuccess(result.user) }
-    catch (cause) { setError((cause as Error).message) }
-    finally { setBusy(false) }
-  }
-  return <div className="auth-shade" role="dialog" aria-modal="true"><section className="auth-card"><button className="close-button" onClick={onClose}>×</button><span className="eyebrow"><i className="live-dot" /> Secure operations</span><h2>Sign in to BusBD</h2><p>Role-based access for operator staff, fleet managers, support agents and administrators.</p><form className="form-stack" onSubmit={login}>{error && <div className="auth-error">{error}</div>}<label>Email<input type="email" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Password<input type="password" value={password} onChange={event => setPassword(event.target.value)} /></label><button className="primary-action">Sign in →</button></form><div className="demo-accounts"><b>Demo administrator</b><br />admin@busbd.local / Admin123!</div></section></div>
 }
 
 function OperationsPage({ user, onExit, onLogout }: { user: User; onExit: () => void; onLogout: () => void }) {

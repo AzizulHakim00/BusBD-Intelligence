@@ -37,3 +37,7 @@ Use the **Deploy to Render** button above and approve the Blueprint in the Rende
 ```bash
 docker compose up --build
 ```
+
+## Sign in and demo access
+
+Open `/login` for the animated bus sign-in page or `/register` to create a passenger account. Demo Passenger and Demo Admin buttons appear below Sign in when demo mode is enabled. See [authentication pages](documentation/authentication-pages.md) for behaviour, environment controls and validation.

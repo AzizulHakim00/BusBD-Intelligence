@@ -1,5 +1,7 @@
 package com.busbd.intelligence.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.busbd.intelligence.repository.DriverProfileRepository;
 import com.busbd.intelligence.repository.PlatformStore;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -7,6 +9,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "busbd.demo-mode", havingValue = "true")
 public class V2DemoDataEnhancer {
     private final PlatformStore store;
     private final DriverProfileRepository drivers;
