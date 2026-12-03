@@ -48,7 +48,7 @@ public class DataSeeder {
             RoutePlan r2 = store.save(new RoutePlan("Dhaka", "Cox's Bazar", 390, "Dhaka,Cumilla,Feni,Chattogram,Cox's Bazar"));
             RoutePlan r3 = store.save(new RoutePlan("Dhaka", "Sylhet", 240, "Dhaka,Bhairab,Sreemangal,Sylhet"));
 
-            OffsetDateTime today = OffsetDateTime.now().plusDays(1).withHour(22).withMinute(30).withSecond(0).withNano(0);
+            OffsetDateTime today = OffsetDateTime.now(java.time.ZoneId.of("Asia/Dhaka")).plusDays(1).withHour(18).withMinute(0).withSecond(0).withNano(0);
             Trip t1 = new Trip(bus1.getId(), r1.getId(), driver1.getId(), today, today.plusHours(8).plusMinutes(40), new BigDecimal("1600"), 40);
             t1.setBoardingPoint("Arambagh"); t1.setDroppingPoint("Dampara"); store.save(t1);
             Trip t2 = new Trip(bus2.getId(), r1.getId(), driver2.getId(), today.plusMinutes(45), today.plusHours(9).plusMinutes(25), new BigDecimal("1800"), 36);
