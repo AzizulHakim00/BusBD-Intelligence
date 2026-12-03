@@ -50,3 +50,5 @@ The final CI run is the authoritative record for the published commit. The live 
 “Built BusBD Intelligence using Spring Boot, React/TypeScript, PostgreSQL and Redis, implementing transaction-safe seat booking, signed QR tickets, scoped operator administration and a Groq-powered assistant with authorized tools and user-confirmed support actions.”
 
 Only add measured latency or scale figures after running and recording a reproducible load test. Payments/refunds remain simulations until a merchant integration is configured and verified.
+
+The current Render deployment uses the existing Oregon web and Redis resources with `busbd-postgres`. The free database expires on 2 January 2027; upgrade or migrate it before expiry to preserve a usable CV demo. Payments remain simulated.

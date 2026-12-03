@@ -80,9 +80,8 @@ case ",${SPRING_PROFILES_ACTIVE:-}," in
   *,postgres,*) postgres_profile_active=true ;;
 esac
 
-# Existing manually-created Render services do not automatically inherit new
-# render.yaml variables. Therefore fallback is ON by default for the postgres
-# profile and can still be disabled explicitly with DATABASE_FALLBACK_ENABLED=false.
+# In-memory fallback is available only through an explicit opt-in for local
+# smoke tests. Production PostgreSQL failures must stop startup.
 if [ "${DATABASE_FALLBACK_ENABLED:-false}" != "true" ] || [ "${postgres_profile_active}" != "true" ]; then
   run_java_in_foreground
 fi

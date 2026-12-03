@@ -66,4 +66,4 @@ GitHub CI checks frontend builds, browser auth regressions, backend tests with R
 
 ## Hosting
 
-The existing application is deployed to Render. `render.yaml` also describes a fresh web/PostgreSQL/Redis deployment with generated signing secrets and deployment after checks pass. Supply AI keys through service environment variables; never commit them. The Blueprint's region is for new resources: do not apply it over differently located existing infrastructure without reviewing the plan.
+The existing application is deployed to Render. `render.yaml` also describes a fresh web/PostgreSQL/Redis deployment with generated signing secrets and deployment after checks pass. Supply AI keys through service environment variables; never commit them. The Blueprint matches the existing Oregon resources; review the plan before adopting resources or changing regions. The free PostgreSQL instance expires on 2 January 2027 and must be upgraded or migrated before then for a lasting public demo.
