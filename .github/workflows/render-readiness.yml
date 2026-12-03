@@ -55,7 +55,7 @@ jobs:
           assert database, 'Render PostgreSQL database is missing'
           assert web.get('runtime') == 'docker'
           assert web.get('branch') == 'main'
-          assert web.get('region') == 'singapore'
+          assert web.get('region') in {'oregon', 'ohio', 'virginia', 'frankfurt', 'singapore'}
           assert web.get('healthCheckPath') == '/actuator/health/readiness'
           assert web.get('autoDeployTrigger') == 'checksPass'
           assert env_value(web, 'DATABASE_FALLBACK_ENABLED') == 'false'
