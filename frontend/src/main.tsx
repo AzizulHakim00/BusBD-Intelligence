@@ -5,6 +5,10 @@ import './fonts.css'
 import './styles.css'
 import './app-overrides.css'
 
+if (window.location.hostname === 'busbd-intelligence-7o16.onrender.com') {
+  window.location.replace('https://busbd-intelligence.onrender.com' + window.location.pathname + window.location.search + window.location.hash)
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <App />

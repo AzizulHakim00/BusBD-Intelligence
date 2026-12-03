@@ -10,7 +10,7 @@ export type Seat = {
 }
 export type Location = {
   busId: string; tripId: string; latitude: number; longitude: number; speedKph: number; heading: number; anomalyScore: number;
-  recordedAt: string; stale?: boolean; staleSeconds?: number; routeProgress?: number; nextStop?: string; routeDeviation?: boolean;
+  recordedAt: string; simulation?: boolean; stale?: boolean; staleSeconds?: number; routeProgress?: number; nextStop?: string; routeDeviation?: boolean;
   origin?: string; destination?: string; bus?: string; registrationNumber?: string;
 }
 export type User = {

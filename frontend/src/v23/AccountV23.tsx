@@ -96,7 +96,7 @@ export default function AccountV23({ user, onAuth, setUser, message }: {
       {!bookings.length && <div className="v23-empty">No bookings are linked to this account yet.</div>}
       {bookings.map(booking => <article className="v23-ticket-row" key={booking.reference}>
         <img src={booking.qrCode} alt={`QR ticket ${booking.reference}`} />
-        <div><strong>{booking.reference}</strong><span>{booking.origin} → {booking.destination}</span><small>{new Date(booking.departureTime).toLocaleString('en-BD')} · Seats {booking.seats.join(', ')}</small><small>{booking.boardingPoint} → {booking.droppingPoint}</small></div>
+        <div><strong>{booking.reference}</strong><span>{booking.origin} → {booking.destination}</span><small>{new Date(booking.departureTime).toLocaleString('en-BD')} · Seats {booking.seats.join(', ')}</small><small>{booking.boardingPoint} → {booking.droppingPoint}</small><button onClick={()=>navigator.clipboard.writeText(booking.ticketToken).then(()=>message('Ticket token copied.')).catch(()=>message('Clipboard access is unavailable.',true))}>Copy ticket token</button></div>
         <div className="v23-status"><b className={booking.status === 'CANCELLED' ? 'bad' : ''}>{booking.status}</b><span>৳{Number(booking.totalAmount).toLocaleString('en-BD')}</span><small>{booking.refundStatus !== 'NOT_REQUESTED' ? `Demo refund ${booking.refundStatus}: ৳${booking.refundAmount}` : `Demo payment: ${booking.paymentStatus}`}</small>{booking.status === 'CONFIRMED' && <button onClick={() => cancel(booking.reference)}>Cancel</button>}</div>
       </article>)}
     </section>

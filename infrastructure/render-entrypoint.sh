@@ -83,7 +83,7 @@ esac
 # Existing manually-created Render services do not automatically inherit new
 # render.yaml variables. Therefore fallback is ON by default for the postgres
 # profile and can still be disabled explicitly with DATABASE_FALLBACK_ENABLED=false.
-if [ "${DATABASE_FALLBACK_ENABLED:-true}" != "true" ] || [ "${postgres_profile_active}" != "true" ]; then
+if [ "${DATABASE_FALLBACK_ENABLED:-false}" != "true" ] || [ "${postgres_profile_active}" != "true" ]; then
   run_java_in_foreground
 fi
 

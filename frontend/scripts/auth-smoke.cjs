@@ -27,7 +27,7 @@ const server=createServer(async(req,res)=>{
  else if(path==='/api/auth/register'){registrations++;user={id:'registered',name:'Test Traveller',email:'test@example.com',role:'PASSENGER'};body={token:'registered-token',user};}
  else if(path==='/api/auth/login'){if(failing){status=400;body={error:'Invalid email or password'}}else {user={id:'normal',name:'Normal Passenger',email:'test@example.com',role:'PASSENGER'};body={token:'normal-token',user};}}
  else if(path==='/api/auth/me')body=user;
- else if(path.endsWith('/bookings')||path.endsWith('/buses')||path.endsWith('/complaints')||path.endsWith('/locations'))body=[];
+ else if(path.endsWith('/bookings')||path.endsWith('/buses')||path.endsWith('/complaints')||path.endsWith('/locations')||path.endsWith('/operators')||path.endsWith('/routes')||path.endsWith('/drivers'))body=[];
  await route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
  });
  await page.route('**/actuator/**',r=>r.fulfill({status:200,contentType:'application/json',body:'{"status":"UP"}'}));

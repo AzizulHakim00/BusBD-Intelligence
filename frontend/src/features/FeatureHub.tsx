@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import './feature-hub.css'
 
-type HubTab = 'compare' | 'verify' | 'driver'
+type HubTab = 'compare' | 'verify'
 type SortMode = 'recommended' | 'cheapest' | 'fastest' | 'seats' | 'reliable'
 
 type TripLite = {
@@ -82,7 +82,6 @@ type InstallPromptEvent = Event & {
 }
 
 const cities = ['Dhaka', 'Chattogram', 'Sylhet', 'Rajshahi', "Cox's Bazar"]
-const driverTokenKey = 'busbd_driver_token'
 
 const money = (value: number | string) => `৳${Number(value || 0).toLocaleString('en-BD')}`
 const durationMinutes = (start: string, end: string) => Math.max(0, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60000))
@@ -180,7 +179,7 @@ export default function FeatureHub() {
     {open && <div className="feature-hub-backdrop" onMouseDown={event => event.currentTarget === event.target && setOpen(false)}>
       <section className="feature-hub" id="busbd-feature-hub" role="dialog" aria-modal="true" aria-label="BusBD feature hub">
         <header className="feature-hub-head">
-          <div><span className="feature-hub-kicker"><i /> Connected services</span><h2>One place for every journey.</h2><p>Compare, manage, verify and operate using the real BusBD APIs.</p></div>
+          <div><span className="feature-hub-kicker"><i /> Connected services</span><h2>One place for every journey.</h2><p>Compare, manage, verify and operate with BusBD.</p></div>
           <div className="feature-hub-head-actions"><button onClick={installApp}>＋ Install app</button><button className="feature-hub-close" onClick={() => setOpen(false)}>×</button></div>
         </header>
 
@@ -188,7 +187,7 @@ export default function FeatureHub() {
           <button className={tab === 'compare' ? 'active' : ''} onClick={() => setTab('compare')}>Smart compare</button>
           <button onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('busbd:navigate', { detail: '/account' })) }}>Passenger account</button>
           <button className={tab === 'verify' ? 'active' : ''} onClick={() => setTab('verify')}>Ticket verifier</button>
-          <button className={tab === 'driver' ? 'active' : ''} onClick={() => setTab('driver')}>Driver workspace</button>
+          <button onClick={() => {setOpen(false);window.dispatchEvent(new CustomEvent('busbd:navigate',{detail:'/driver'}))}}>Driver workspace</button>
         </nav>
 
         <div className="feature-hub-content">
@@ -196,7 +195,6 @@ export default function FeatureHub() {
           {error && <div className="hub-message error">! {error}</div>}
           {tab === 'compare' && <ComparePanel notify={notify} close={() => setOpen(false)} />}
           {tab === 'verify' && <TicketVerifier notify={notify} />}
-          {tab === 'driver' && <DriverWorkspace notify={notify} />}
         </div>
       </section>
     </div>}
@@ -248,7 +246,7 @@ function ComparePanel({ notify, close }: { notify: (text: string, tone?: 'normal
   }
 
   return <div className="hub-panel">
-    <div className="hub-panel-title"><div><span>Live inventory</span><h3>Compare real departures</h3><p>Rank scheduled buses by fare, duration, seats and delay risk.</p></div><span className="hub-live-badge"><i /> API live</span></div>
+    <div className="hub-panel-title"><div><span>Live inventory</span><h3>Compare real departures</h3><p>Rank scheduled buses by fare, duration, seats and delay risk.</p></div><span className="hub-live-badge"><i /> Schedules</span></div>
     <form className="compare-form" onSubmit={search}>
       <label>From<select value={origin} onChange={event => setOrigin(event.target.value)}>{cities.map(city => <option key={city}>{city}</option>)}</select></label>
       <button type="button" className="compare-swap" onClick={() => { setOrigin(destination); setDestination(origin) }}>⇄</button>
@@ -294,121 +292,4 @@ function TicketVerifier({ notify }: { notify: (text: string, tone?: 'normal' | '
     <form className="hub-form" onSubmit={verify}><label>Ticket token<textarea required rows={6} value={ticketToken} onChange={event => setTicketToken(event.target.value)} placeholder="Paste the signed ticket token" /></label><button className="hub-primary" disabled={loading}>{loading ? 'Verifying…' : 'Verify ticket →'}</button></form>
     {result && <div className={`verification-result ${result.valid ? 'valid' : 'invalid'}`}><div className="verification-mark">{result.valid ? '✓' : '!'}</div><div><span>{result.valid ? 'Authentic BusBD ticket' : 'Ticket rejected'}</span><h3>{result.reference || result.reason || 'Unknown ticket'}</h3>{result.passengerName && <p>{result.passengerName} · {result.bookingStatus}</p>}<div className="verification-flags"><b>{result.travelAllowed ? 'Travel allowed' : 'Travel not allowed'}</b>{result.boardingPoint && <span>{result.boardingPoint} → {result.droppingPoint}</span>}</div></div></div>}
   </div>
-}
-
-function DriverWorkspace({ notify }: { notify: (text: string, tone?: 'normal' | 'error') => void }) {
-  const [authToken, setAuthToken] = useState(() => localStorage.getItem(driverTokenKey) || '')
-  const [driver, setDriver] = useState<PassengerUser | null>(null)
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [assignments, setAssignments] = useState<DriverAssignment[]>([])
-  const [selectedTrip, setSelectedTrip] = useState('')
-  const [incident, setIncident] = useState('')
-  const [severity, setSeverity] = useState('MEDIUM')
-  const [loading, setLoading] = useState(false)
-
-  const loadAssignments = async (tokenValue = authToken) => {
-    if (!tokenValue) return
-    setLoading(true)
-    try {
-      const [profile, data] = await Promise.all([
-        request<PassengerUser>('/api/auth/me', {}, tokenValue),
-        request<DriverAssignment[]>('/api/driver/assignments', {}, tokenValue)
-      ])
-      if (profile.role !== 'DRIVER') throw new Error('This login is not assigned to a driver role.')
-      setDriver(profile)
-      setAssignments(data)
-      setSelectedTrip(current => current || data[0]?.tripId || '')
-    } catch (cause) {
-      localStorage.removeItem(driverTokenKey)
-      setAuthToken('')
-      setDriver(null)
-      notify((cause as Error).message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => { if (authToken) loadAssignments(authToken) }, [])
-
-  const login = async (event: FormEvent) => {
-    event.preventDefault()
-    setLoading(true)
-    try {
-      const result = await request<{ token: string; user: PassengerUser }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
-      if (result.user.role !== 'DRIVER') throw new Error('Use an account with the DRIVER role.')
-      localStorage.setItem(driverTokenKey, result.token)
-      setAuthToken(result.token)
-      setDriver(result.user)
-      setPassword('')
-      await loadAssignments(result.token)
-      notify('Driver workspace connected.')
-    } catch (cause) {
-      notify((cause as Error).message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const selected = assignments.find(item => item.tripId === selectedTrip)
-
-  const changeTripState = async (action: 'start' | 'end') => {
-    if (!selected) return notify('Select an assigned trip first.', 'error')
-    setLoading(true)
-    try {
-      await request(`/api/driver/trips/${selected.tripId}/${action}`, { method: 'POST' }, authToken)
-      await loadAssignments()
-      notify(`Trip ${action === 'start' ? 'started' : 'completed'} successfully.`)
-    } catch (cause) {
-      notify((cause as Error).message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const sendGps = () => {
-    if (!selected) return notify('Select an assigned trip first.', 'error')
-    if (!navigator.geolocation) return notify('GPS is not available in this browser.', 'error')
-    setLoading(true)
-    navigator.geolocation.getCurrentPosition(async position => {
-      try {
-        await request('/api/tracking/locations', { method: 'POST', body: JSON.stringify({ busId: selected.busId, tripId: selected.tripId, latitude: position.coords.latitude, longitude: position.coords.longitude, speedKph: Math.max(0, (position.coords.speed || 0) * 3.6), heading: position.coords.heading || 0 }) }, authToken)
-        notify('Live GPS position sent to operations.')
-      } catch (cause) {
-        notify((cause as Error).message, 'error')
-      } finally {
-        setLoading(false)
-      }
-    }, gpsError => {
-      setLoading(false)
-      notify(gpsError.message || 'GPS permission was denied.', 'error')
-    }, { enableHighAccuracy: true, timeout: 12000 })
-  }
-
-  const reportIncident = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!selected) return notify('Select an assigned trip first.', 'error')
-    setLoading(true)
-    try {
-      await request('/api/driver/incidents', { method: 'POST', body: JSON.stringify({ tripId: selected.tripId, category: 'DRIVER_REPORT', severity, message: incident }) }, authToken)
-      setIncident('')
-      notify('Incident reported to operations.')
-    } catch (cause) {
-      notify((cause as Error).message, 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const logout = () => {
-    localStorage.removeItem(driverTokenKey)
-    setAuthToken('')
-    setDriver(null)
-    setAssignments([])
-    notify('Driver workspace signed out.')
-  }
-
-  if (!driver) return <div className="hub-panel driver-auth"><div className="hub-panel-title"><div><span>Role-secured mobile workspace</span><h3>Driver sign in</h3><p>Assigned drivers can start trips, share GPS and report incidents from a phone.</p></div></div><form className="hub-form" onSubmit={login}><label>Driver email<input required type="email" value={email} onChange={event => setEmail(event.target.value)} /></label><label>Password<input required type="password" value={password} onChange={event => setPassword(event.target.value)} /></label><button className="hub-primary" disabled={loading}>{loading ? 'Connecting…' : 'Open driver workspace →'}</button></form></div>
-
-  return <div className="hub-panel"><div className="account-summary driver-summary"><div className="account-avatar">▰</div><div><span>Authenticated driver</span><h3>{driver.name}</h3><p>{assignments.length} assignment{assignments.length === 1 ? '' : 's'} available</p></div><button onClick={logout}>Sign out</button></div><div className="driver-grid"><section><div className="hub-panel-title compact"><div><span>Assignments</span><h3>Current trip</h3></div><button className="hub-text-button" onClick={() => loadAssignments()}>Refresh</button></div><label className="driver-select">Assigned trip<select value={selectedTrip} onChange={event => setSelectedTrip(event.target.value)}>{assignments.map(item => <option key={item.tripId} value={item.tripId}>{item.origin} → {item.destination} · {item.status}</option>)}</select></label>{selected ? <div className="driver-trip-card"><span>{selected.status}</span><h3>{selected.origin} → {selected.destination}</h3><p>{selected.operator} · {selected.registrationNumber}</p><div><b>{dateLabel(selected.departureTime)}</b><b>{selected.bookedSeats} seats booked</b></div></div> : <div className="hub-empty">No assigned trip is available.</div>}<div className="driver-actions"><button onClick={() => changeTripState('start')} disabled={!selected || loading}>▶ Start trip</button><button onClick={sendGps} disabled={!selected || loading}>⌁ Send GPS</button><button onClick={() => changeTripState('end')} disabled={!selected || loading}>■ End trip</button></div></section><form className="hub-form incident-form" onSubmit={reportIncident}><div className="hub-panel-title compact"><div><span>Safety and operations</span><h3>Report incident</h3></div></div><label>Severity<select value={severity} onChange={event => setSeverity(event.target.value)}><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select></label><label>Message<textarea required rows={5} value={incident} onChange={event => setIncident(event.target.value)} placeholder="Describe traffic, breakdown, safety or passenger issues" /></label><button className="hub-primary" disabled={!selected || loading}>Send to operations →</button></form></div></div>
 }

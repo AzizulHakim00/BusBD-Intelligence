@@ -1,43 +1,69 @@
-# BusBD Intelligence V3.2
+# BusBD Intelligence
 
-BusBD Intelligence is a Spring Boot and React platform for searching, booking and tracking intercity bus journeys across Bangladesh.
+A full-stack intercity bus platform for Bangladesh, built with Spring Boot 3, Java 21, React, TypeScript, PostgreSQL and Redis. It combines passenger booking, operator administration, driver tracking and a Groq-powered assistant grounded in application data.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/AzizulHakim00/BusBD-Intelligence)
+## Passenger experience
 
-## Current platform capabilities
+- Dedicated illustrated `/login` and `/register` pages, with Demo Passenger and Demo Admin buttons beneath Sign in.
+- Search by route, Bangladesh-local travel date and passenger count; sort by departure, fare or duration.
+- Coach-specific seat layouts, eligibility checks, boarding/dropping points, per-seat passenger details and discounts.
+- Two-step seat hold and explicitly simulated payment, with a visible hold-expiry countdown.
+- Signed QR tickets, print view, account wallet, cancellation and simulated refunds.
+- Guest lookup requires booking reference and email and excludes QR/signing tokens and sensitive contact fields.
+- GPS reports labelled with freshness and simulation state; installable PWA shell and device-local journey tools.
 
-- PostgreSQL persistence with Flyway migrations and H2 development fallback
-- Redis-compatible seat locking, idempotent booking and advanced seat layouts
-- Passenger registration, profiles, boarding/dropping points and passenger details
-- Mock payment, signed QR ticket verification, cancellations and refunds
-- Live GPS tracking, operational dashboards, support classification and production smoke tests
-- Smart journey planner with fare, time, distance and carbon estimates
-- Saved routes, recent plans and device-local journey watches
-- Journey Guard with emergency contact storage, location capture, itinerary sharing, safety check-ins, SMS handoff and direct 999 calling
-- Installable PWA shell with offline-safe startup while live booking and tracking APIs remain network-only
-- Protected guest ticket lookup using booking reference plus booking email
-- Redacted guest ticket responses that do not expose phone numbers, email addresses, passenger records, payment references or signed ticket tokens
+## Operations and drivers
 
-## Render deployment
+The Operations workspace provides fleet creation/editing, routes, departures, booking management, support queues, pagination and administrator activity history. Operator roles are scoped to their assigned transport company. Driver accounts use `/driver` to view assignments, start/end trips, send GPS and report incidents.
 
-The root `render.yaml` is self-contained. A single Blueprint deployment creates:
+## AI assistant
 
-- the Docker web service in the Singapore region
-- a free Render PostgreSQL database
-- a free Redis-compatible Key Value service
-- generated JWT and ticket-signing secrets
-- deployment from `main` only after GitHub checks pass
-- readiness health checks and an H2 fallback if PostgreSQL is temporarily unavailable
-- private production health details with Swagger, API docs and the H2 console disabled
+Ask BusBD uses Groq's `openai/gpt-oss-120b` with a bounded function-calling loop. Tools search actual departures, check fresh seats, retrieve trip GPS, read only the current user's bookings and explain configured cancellation rules. The assistant handles English, Bangla and Romanized Bangla. Support-case preparation creates a proposal; only the authenticated user's confirmation submits it.
 
-Use the **Deploy to Render** button above and approve the Blueprint in the Render account that should own the service. No database URL or application secret needs to be entered manually.
+Credentials remain server-side. Provider failure is shown explicitly; no keyword fallback is presented as model output. The optional secondary credential is used for authentication failure, not to bypass rate limits. ETA displays are schedule estimates; this repository does not claim a trained or validated predictive ETA model.
 
 ## Run locally
 
-```bash
+```sh
+cp .env.example .env
+# Set GROQ_API_KEY in .env to enable AI; the rest of the app works without it.
 docker compose up --build
 ```
 
-## Sign in and demo access
+Open `http://localhost:8080/login`. Docker Compose provisions PostgreSQL and Redis. Use sample information in shared demo accounts. Real payment processing is intentionally disabled; no money is charged or transferred.
 
-Open `/login` for the animated bus sign-in page or `/register` to create a passenger account. Demo Passenger and Demo Admin buttons appear below Sign in when demo mode is enabled. See [authentication pages](documentation/authentication-pages.md) for behaviour, environment controls and validation.
+For production, disable demo accounts and simulation, set strong JWT/ticket secrets, configure the persistent database and Redis, and use `DATABASE_FALLBACK_ENABLED=false`. Existing `@busbd.local` accounts cannot authenticate when demo mode is disabled. Changing demo mode is not a substitute for reviewing permissions and retaining only appropriate data.
+
+## Reliability and performance
+
+- Redis TTL seat holds with conditional release; bounded seat-key reads instead of global Redis `KEYS`.
+- Database seat uniqueness, transaction-level inventory locks, idempotent confirmation and cancellation, and post-commit hold cleanup.
+- Caffeine read caches: search 10 seconds, public summary 30 seconds and catalogue 5 minutes, evicted after relevant commits.
+- Fresh seat/payment/confirmation checks; per-user request deduplication and invalidation in the frontend.
+- Joined, date-filtered trip search; paginated operational lists; lazy-loaded map and workspaces.
+- Persistent logout revocation, active-account checks, request throttling, scoped permissions, validation and CSP.
+- Flyway relational constraints; database startup failure does not silently accept ephemeral bookings.
+
+## Verification
+
+```sh
+cd frontend
+npm ci
+npm run build
+npx playwright install --with-deps chromium
+npm run test:auth
+```
+
+```sh
+mvn -f backend/pom.xml test
+# Additional tests against an isolated Redis instance:
+BUSBD_REDIS_TESTS=true BUSBD_TEST_REDIS_URL=redis://127.0.0.1:6379 mvn -f backend/pom.xml test
+```
+
+With a seeded local app running, `npm run test:live --prefix frontend` exercises real search, holds, QR booking, cancellation and admin creation workflows. Set `BUSBD_TEST_LIVE_AI=true` to include live English/Bangla Groq tool checks. This script creates sample records; use an isolated demo database.
+
+GitHub CI checks frontend builds, browser auth regressions, backend tests with Redis, image startup and full API smoke tests. See [release guide](documentation/release-guide.md) and [authentication details](documentation/authentication-pages.md).
+
+## Hosting
+
+The existing application is deployed to Render. `render.yaml` also describes a fresh web/PostgreSQL/Redis deployment with generated signing secrets and deployment after checks pass. Supply AI keys through service environment variables; never commit them. The Blueprint's region is for new resources: do not apply it over differently located existing infrastructure without reviewing the plan.

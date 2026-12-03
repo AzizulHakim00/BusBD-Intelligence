@@ -31,6 +31,6 @@ The browser regression starts its own preview server and uses a fixture API. It 
 mvn -f backend/pom.xml test
 ```
 
-Nine backend tests pass, including real seeded demo logins, valid JWT profile access, actual passenger registration, denied passenger access to operations, public page forwarding, request validation, unsupported demo roles and disabled demo access. Tests use subclass-based Mockito mocks to avoid dynamic agent attachment requirements.
+Authentication tests cover, among other cases, real seeded demo logins, valid JWT profile access, actual passenger registration, denied passenger access to operations, public page forwarding, request validation, unsupported demo roles and disabled demo access. Tests use subclass-based Mockito mocks to avoid dynamic agent attachment requirements.
 
-The frontend CI job runs the browser regression; Docker and CI use the committed npm lockfile. This change does not implement the rest of the earlier platform audit: payment integration, booking concurrency improvements, predictive ML and the conversational assistant remain separate work.
+The frontend CI job runs the browser regression; Docker and CI use the committed npm lockfile. The platform now includes transaction-safe booking improvements and the conversational tool-based assistant. Payments remain simulations, and predictive ETA training is outside the validated capabilities.
