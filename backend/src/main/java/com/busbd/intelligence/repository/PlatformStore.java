@@ -78,6 +78,13 @@ public class PlatformStore {
     return Optional.ofNullable(em.find(Bus.class, id));
   }
 
+  public Bus lockedBus(UUID id) {
+    Bus bus = em.find(Bus.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+    if (bus == null) throw new NoSuchElementException("Bus not found");
+    em.refresh(bus, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+    return bus;
+  }
+
   public List<RoutePlan> routes() {
     return em.createQuery(
             "select r from RoutePlan r order by r.origin,r.destination", RoutePlan.class)

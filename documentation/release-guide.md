@@ -52,3 +52,5 @@ The final CI run is the authoritative record for the published commit. The live 
 Only add measured latency or scale figures after running and recording a reproducible load test. Payments/refunds remain simulations until a merchant integration is configured and verified.
 
 The current Render deployment uses the existing Oregon web and Redis resources with `busbd-postgres`. The free database expires on 2 January 2027; upgrade or migrate it before expiry to preserve a usable CV demo. Payments remain simulated.
+
+Demo mode maintains seven future days for the two seeded regular coaches, using Bangladesh dates. It preserves existing departures, cancellations, bookings and inventory, skips bus/driver overlaps and locks each coach while replenishing its timetable. It runs after startup and hourly. Disable `DEMO_MODE` for real operations; staff then manage the actual departure schedule.
