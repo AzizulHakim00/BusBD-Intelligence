@@ -2,7 +2,7 @@
 
 BusBD now has dedicated `/login` and `/register` routes. The existing homepage remains the public entry point; its Sign in button opens the full page. Passenger-account shortcuts also lead to the page instead of opening another login form.
 
-The login scene uses an original generated teal-and-ivory coach image, exported as a 108 KB WebP. CSS provides a gentle photographic pan and a moving light accent; this is an animated image scene, not an MP4. There are no external video or image requests. Animation can be paused and respects reduced-motion preferences. The layout changes to a compact image header on phones.
+The login scene uses an original illustrated smart-transit scene with a teal-and-ivory coach, route nodes and a connected city, exported as an optimized WebP. CSS provides a gentle illustration drift and a moving light accent; this is an animated image scene, not an MP4. There are no external video or image requests. Animation can be paused and respects reduced-motion preferences. The layout changes to a compact image header on phones.
 
 ## Sign-in behaviour
 

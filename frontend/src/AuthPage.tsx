@@ -41,9 +41,9 @@ export default function AuthPage({ mode, navigate, onSuccess }: Props) {
     <section className="auth-story" aria-label="Animated bus journey">
       <a className="auth-brand" href="/" onClick={e => { e.preventDefault(); navigate('/') }}><span className="auth-brand-icon">B</span>BusBD<span>Intelligence</span></a>
       <div className="auth-story-copy"><span className="auth-kicker"><i /> YOUR NEXT CHAPTER STARTS HERE</span><h1>Good journeys.<br /><em>Great possibilities.</em></h1><p>From the city lights to the road ahead.<br />Your next journey, all in one place.</p></div>
-      <div className="auth-landscape auth-photo-scene" aria-hidden="true">
-        <img src="/assets/auth/busbd-journey.webp" alt="" fetchPriority="high" />
-        <div className="auth-photo-shade" /><div className="auth-road-glow" />
+      <div className="auth-landscape auth-illustration-scene" aria-hidden="true">
+        <img src="/assets/auth/busbd-smart-transit-v2.webp" alt="" fetchPriority="high" />
+        <div className="auth-illustration-shade" /><div className="auth-road-glow" />
       </div>
       <div className="auth-story-footer"><span><i /> Made for journeys across Bangladesh</span><button onClick={() => setMotion(value => !value)} aria-pressed={!motion}>{motion ? 'Pause animation' : 'Play animation'}</button></div>
     </section>
