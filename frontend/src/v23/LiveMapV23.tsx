@@ -19,14 +19,22 @@ export default function LiveMapV23({ message }: { message: (text: string, error?
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
     }).addTo(map.current)
-    return () => { map.current?.remove(); map.current = null }
+    return () => {
+      map.current?.remove()
+      map.current = null
+      markers.current.clear()
+      route.current = null
+    }
   }, [])
 
   const load = async () => {
     try {
       const result = await api.locations()
-      setLocations(result)
-      setSelectedBus(current => current || result[0]?.busId || '')
+      const valid = result.filter(location =>
+        Number.isFinite(location.latitude) && Math.abs(location.latitude) <= 90 &&
+        Number.isFinite(location.longitude) && Math.abs(location.longitude) <= 180)
+      setLocations(valid)
+      setSelectedBus(current => valid.some(location => location.busId === current) ? current : valid[0]?.busId || '')
     } catch (error) { message((error as Error).message, true) }
     finally { setLoading(false) }
   }
@@ -44,7 +52,7 @@ export default function LiveMapV23({ message }: { message: (text: string, error?
       active.add(location.busId)
       const selected = location.busId === selectedBus
       let marker = markers.current.get(location.busId)
-      if (!map.current?.hasLayer(marker as L.Layer)) marker = undefined
+      if (marker && !map.current?.hasLayer(marker)) marker = undefined
       if (!marker) {
         marker = L.circleMarker([location.latitude, location.longitude], {
           radius: selected ? 11 : 8,
@@ -60,11 +68,12 @@ export default function LiveMapV23({ message }: { message: (text: string, error?
     })
     markers.current.forEach((marker, key) => { if (!active.has(key)) { marker.remove(); markers.current.delete(key) } })
 
+    route.current?.remove()
+    route.current = null
     const selected = locations.find(location => location.busId === selectedBus)
     if (selected) {
       map.current.panTo([selected.latitude, selected.longitude])
       const points = locations.filter(location => location.tripId === selected.tripId).map(location => [location.latitude, location.longitude] as L.LatLngTuple)
-      route.current?.remove()
       if (points.length > 1) route.current = L.polyline(points, { color: '#0ba576', weight: 5, opacity: .75 }).addTo(map.current)
     }
   }, [locations, selectedBus])

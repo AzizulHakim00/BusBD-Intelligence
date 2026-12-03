@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test:auth": "node scripts/auth-smoke.cjs",
+    "test:tracking": "node scripts/tracking-smoke.cjs",
     "test:live": "node scripts/live-platform-smoke.cjs"
   },
   "dependencies": {

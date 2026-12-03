@@ -21,6 +21,7 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:auth
+      - run: npm run test:tracking
 
   backend:
     runs-on: ubuntu-latest
