@@ -41,16 +41,20 @@ public class V2DemoDataEnhancer {
     store
         .userByEmail("driver@busbd.local")
         .ifPresent(
-            user ->
-                drivers.findAll().stream()
-                    .findFirst()
-                    .ifPresent(
-                        driver -> {
-                          if (driver.getUserId() == null) {
-                            driver.setUserId(user.getId());
-                            drivers.save(driver);
-                          }
-                        }));
+            user -> {
+              var profiles = drivers.findAll();
+              if (profiles.stream().anyMatch(driver -> user.getId().equals(driver.getUserId())))
+                return;
+              profiles.stream()
+                  .filter(driver -> "DHA-DRV-1001".equals(driver.getLicenseNumber()))
+                  .filter(driver -> driver.getUserId() == null)
+                  .findFirst()
+                  .ifPresent(
+                      driver -> {
+                        driver.setUserId(user.getId());
+                        drivers.save(driver);
+                      });
+            });
     store.operators().stream()
         .filter(op -> "GL".equals(op.getCode()))
         .findFirst()
