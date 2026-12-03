@@ -547,3 +547,270 @@
     max-width: 220px;
   }
 }
+
+.recovery-card {
+  margin: 24px;
+  padding: 28px;
+  border: 1px solid #d9e8e2;
+  border-radius: 18px;
+  background: #fff;
+  color: #173b38;
+  max-width: 900px;
+}
+.recovery-card h2 {
+  font-size: 24px;
+  margin: 12px 0;
+}
+.recovery-card p {
+  line-height: 1.6;
+}
+.recovery-card > div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.tracking-map-card {
+  min-width: 0;
+  border: 1px solid #dce8e4;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fff;
+}
+.tracking-map-toolbar {
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #e7efeb;
+}
+.tracking-map-toolbar > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tracking-map-toolbar small {
+  color: #6a7f77;
+  font-size: 11px;
+}
+.tracking-map-toolbar a {
+  color: #087f5b;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tracking-map-stage {
+  position: relative;
+}
+.tracking-map-stage .v23-map {
+  height: 545px;
+  min-height: 430px;
+  border: 0;
+  border-radius: 0;
+  z-index: 0;
+}
+.tracking-map-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 500;
+  display: flex;
+  gap: 6px;
+}
+.tracking-map-controls button {
+  border: 1px solid #d4e3dc;
+  border-radius: 10px;
+  background: #fff;
+  color: #24463d;
+  padding: 9px 11px;
+  box-shadow: 0 2px 9px #143a2920;
+  font-size: 11px;
+  cursor: pointer;
+}
+.tracking-map-controls button[aria-pressed="true"] {
+  background: #087f5b;
+  color: white;
+  border-color: #087f5b;
+}
+.tracking-map-controls button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.tracking-map-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  font-size: 11px;
+}
+.tracking-map-footer > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tracking-map-footer i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #087f5b;
+}
+.tracking-map-footer small {
+  color: #6c7e76;
+  font-size: 10px;
+}
+.tracking-demo-label {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #eef6f2;
+  color: #547365;
+  font-size: 9px;
+}
+.tracking-tile-warning {
+  position: absolute;
+  bottom: 30px;
+  left: 12px;
+  right: 12px;
+  z-index: 500;
+  padding: 12px;
+  border: 1px solid #e8d5a3;
+  border-radius: 12px;
+  background: #fffbef;
+  font-size: 12px;
+}
+.tracking-tile-warning button {
+  border: 0;
+  background: transparent;
+  color: #087f5b;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tracking-gps-warning {
+  padding: 10px;
+  border-radius: 9px;
+  background: #fff7e5;
+  color: #695126;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tracking-bus-marker {
+  background: transparent;
+  border: 0;
+}
+.bus-map-pin {
+  position: relative;
+  width: 48px;
+  height: 62px;
+  filter: drop-shadow(0 3px 5px #0a342c40);
+}
+.bus-map-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 39px;
+  height: 39px;
+  margin: 2px auto;
+  background: #fff;
+  border: 3px solid #0b8863;
+  border-radius: 50% 50% 50% 5px;
+  transform: rotate(-45deg);
+}
+.bus-map-glyph svg {
+  width: 23px;
+  height: 23px;
+  transform: rotate(45deg);
+  fill: none;
+  stroke: #087f5b;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.bus-map-pin.selected .bus-map-glyph {
+  background: #087f5b;
+  border-color: white;
+  box-shadow: 0 0 0 3px #087f5b;
+}
+.bus-map-pin.selected svg {
+  stroke: white;
+}
+.bus-map-pin.stale .bus-map-glyph {
+  border-color: #a67825;
+}
+.bus-map-label {
+  display: block;
+  position: absolute;
+  top: 47px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  color: #184b3b;
+  border: 1px solid #d3e4da;
+  border-radius: 5px;
+  padding: 2px 5px;
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.smart-message p {
+  overflow-wrap: anywhere;
+}
+.smart-error-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+.smart-error-actions button {
+  border: 1px solid #b9d7c7;
+  border-radius: 7px;
+  padding: 6px 9px;
+  background: #fff;
+  color: #0b7152;
+  cursor: pointer;
+}
+@media (max-width: 900px) {
+  .tracking-map-stage .v23-map {
+    height: 445px;
+    min-height: 400px;
+  }
+  .tracking-map-toolbar {
+    padding: 12px;
+  }
+  .tracking-map-toolbar small {
+    display: none;
+  }
+  .tracking-map-controls button {
+    font-size: 10px;
+    padding: 8px;
+  }
+  .recovery-card {
+    margin: 14px;
+    padding: 20px;
+  }
+}
+.smart-policy {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid #c8e0d2;
+  border-radius: 12px;
+  background: #f0f8f2;
+  color: #204e3a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.smart-policy strong {
+  font-size: 13px;
+}
+.smart-policy small {
+  color: #5a7565;
+}
+.smart-stop {
+  background: #eef4ef !important;
+  color: #275b42 !important;
+  border: 1px solid #bad1bf !important;
+  font-size: 11px;
+}

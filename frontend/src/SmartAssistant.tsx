@@ -13,6 +13,13 @@ type Message = {
   content: string;
   tools?: Array<{ name: string; checkedAt: string }>;
   actions?: Action[];
+  policy?: {
+    earlyMinimumHours: number;
+    earlyRefundPercent: number;
+    lateMinimumHours: number;
+    lateRefundPercent: number;
+    cutoffHours: number;
+  };
 };
 export default function SmartAssistant({ user }: { user: User | null }) {
   const [open, setOpen] = useState(false),
@@ -25,7 +32,20 @@ export default function SmartAssistant({ user }: { user: User | null }) {
     [submitted, setSubmitted] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null),
     end = useRef<HTMLDivElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  const lastQuestion = useRef("");
+  useEffect(
+    () => () => {
+      pending.current?.abort();
+    },
+    [],
+  );
   useEffect(() => {
+    pending.current?.abort();
+    pending.current = null;
+    setBusy(false);
+    setError("");
+    setText("");
     setMessages([]);
     setSession(undefined);
     setSubmitted([]);
@@ -52,34 +72,85 @@ export default function SmartAssistant({ user }: { user: User | null }) {
     };
   }, [open]);
   useEffect(
-    () => end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+    () =>
+      end.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }),
     [messages, busy],
   );
   const send = async (e?: FormEvent, prompt?: string) => {
     e?.preventDefault();
     const value = (prompt || text).trim();
     if (!value || busy || !enabled) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    lastQuestion.current = value;
     setText("");
     setError("");
     setBusy(true);
-    setMessages((old) => [...old, { role: "user", content: value }]);
+    setMessages((old) =>
+      old.at(-1)?.role === "user" && old.at(-1)?.content === value
+        ? old
+        : [...old, { role: "user", content: value }],
+    );
     try {
-      const result = await api.chat(value, session);
-      setSession(result.sessionId);
+      const result = await api.chat(value, session, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!result || typeof result.reply !== "string" || !result.reply.trim())
+        throw new Error(
+          "The assistant returned an incomplete reply. Please try again.",
+        );
+      const tools = Array.isArray(result.toolsUsed)
+        ? result.toolsUsed.filter(
+            (tool: any) =>
+              tool &&
+              typeof tool.name === "string" &&
+              typeof tool.checkedAt === "string",
+          )
+        : [];
+      const actions = Array.isArray(result.actions)
+        ? result.actions.filter(
+            (action: any) =>
+              action &&
+              ["token", "category", "message", "expiresAt"].every(
+                (key) => typeof action[key] === "string",
+              ) &&
+              Number.isFinite(Date.parse(action.expiresAt)),
+          )
+        : [];
+      const policy =
+        result.policy &&
+        [
+          "earlyMinimumHours",
+          "earlyRefundPercent",
+          "lateMinimumHours",
+          "lateRefundPercent",
+          "cutoffHours",
+        ].every((key) => Number.isFinite(result.policy[key]))
+          ? result.policy
+          : undefined;
+      setSession(
+        typeof result.sessionId === "string" ? result.sessionId : undefined,
+      );
       setMessages((old) => [
         ...old,
         {
           role: "assistant",
           content: result.reply,
-          tools: result.toolsUsed,
-          actions: result.actions,
+          tools,
+          actions,
+          policy,
         },
       ]);
     } catch (e) {
-      setError((e as Error).message);
+      if (!controller.signal.aborted) {
+        setError((e as Error).message);
+        setText(value);
+      }
     } finally {
-      setBusy(false);
-      input.current?.focus();
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(false);
+        input.current?.focus();
+      }
     }
   };
   const confirm = async (action: Action) => {
@@ -157,6 +228,25 @@ export default function SmartAssistant({ user }: { user: User | null }) {
             {messages.map((m, i) => (
               <article key={i} className={`smart-message ${m.role}`}>
                 <small>{m.role === "user" ? "You" : "BusBD"}</small>
+                {m.policy && (
+                  <section className="smart-policy">
+                    <strong>Current cancellation rules</strong>
+                    <span>
+                      {m.policy.earlyMinimumHours}+ hours before departure:{" "}
+                      {m.policy.earlyRefundPercent}% refund.
+                    </span>
+                    <span>
+                      {m.policy.lateMinimumHours}–{m.policy.earlyMinimumHours}{" "}
+                      hours before departure: {m.policy.lateRefundPercent}%
+                      refund.
+                    </span>
+                    <span>
+                      Under {m.policy.cutoffHours} hours: online cancellation is
+                      closed.
+                    </span>
+                    <small>Demo estimates. No real money is transferred.</small>
+                  </section>
+                )}
                 <p>{m.content}</p>
                 {!!m.tools?.length && (
                   <details>
@@ -205,17 +295,49 @@ export default function SmartAssistant({ user }: { user: User | null }) {
             {error && (
               <div role="alert" className="platform-error">
                 {error}
+                <div className="smart-error-actions">
+                  <button
+                    disabled={busy}
+                    onClick={() => send(undefined, lastQuestion.current)}
+                  >
+                    Retry message
+                  </button>
+                </div>
               </div>
             )}
             {enabled === false && (
               <p className="platform-error">
                 The assistant is currently unavailable. Search, booking and
                 support remain available.
+                <button
+                  onClick={() => {
+                    api
+                      .assistantStatus()
+                      .then((status) => setEnabled(status.enabled))
+                      .catch(() => setEnabled(false));
+                  }}
+                >
+                  Retry connection
+                </button>
               </p>
             )}
             <div ref={end} />
           </div>
           <form onSubmit={send}>
+            {busy && (
+              <button
+                type="button"
+                className="smart-stop"
+                onClick={() => {
+                  pending.current?.abort();
+                  pending.current = null;
+                  setBusy(false);
+                  setText(lastQuestion.current);
+                }}
+              >
+                Stop
+              </button>
+            )}
             <label className="sr-only" htmlFor="smart-question">
               Your question
             </label>

@@ -54,3 +54,11 @@ Only add measured latency or scale figures after running and recording a reprodu
 The current Render deployment uses the existing Oregon web and Redis resources with `busbd-postgres`. The free database expires on 2 January 2027; upgrade or migrate it before expiry to preserve a usable CV demo. Payments remain simulated.
 
 Demo mode maintains seven future days for the two seeded regular coaches, using Bangladesh dates. It preserves existing departures, cancellations, bookings and inventory, skips bus/driver overlaps and locks each coach while replenishing its timetable. It runs after startup and hourly. Disable `DEMO_MODE` for real operations; staff then manage the actual departure schedule.
+
+## Tracking and assistant recovery
+
+Tracking uses accessible bus-shaped pins on OpenStreetMap roads, with follow, recenter and fleet controls. The Google traffic button uses the documented Maps URL action with `layer=traffic` and the selected coordinates. This opens actual Google Maps in another tab without an API key; it does not embed Google traffic or label simulated GPS as real traffic. Embedded Google Maps requires a separately configured billing-enabled Maps JavaScript API key.
+
+Saved journey data is checked before rendering. Panel-level recovery boundaries isolate map, assistant and travel-tool failures; a root recovery page prevents an empty screen. Recovery can update the app shell and its service worker while preserving login and ticket records. Chunk-load failures get one automatic refresh before offering manual recovery. Cached fingerprinted assets are reused, while application metadata and API data stay on the network.
+
+The assistant validates reply metadata, keeps failed questions for retry, supports stopping a request and discards responses after sign-out or identity changes. Cancellation responses include current server policy facts: 90% at least 24 hours before departure, 70% from 6 to under 24 hours, and online cancellation closed under 6 hours. These are demo refund estimates; no money moves.

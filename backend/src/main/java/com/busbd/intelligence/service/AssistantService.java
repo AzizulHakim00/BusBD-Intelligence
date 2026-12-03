@@ -87,7 +87,10 @@ public class AssistantService {
                   + " confirmation button; prepare_support_case creates only a proposal. Never"
                   + " claim submitted until confirmed. Clearly label demo GPS and simulated"
                   + " payments. Do not reveal internal IDs except useful booking references. Stay"
-                  + " within transit, booking and support topics."));
+                  + " within transit, booking and support topics. Use concise plain text and short"
+                  + " bullets rather than Markdown tables. Cancellation policy percentages and"
+                  + " cutoffs are exact: never add tiers or promise a refund when online"
+                  + " cancellation is closed."));
       messages.addAll(existing.messages());
       messages.add(Map.of("role", "user", "content", text));
       List<Map<String, Object>> used = new ArrayList<>();
@@ -114,7 +117,11 @@ public class AssistantService {
               "actions",
               proposals,
               "generatedAt",
-              Instant.now());
+              Instant.now(),
+              "policy",
+              used.stream().anyMatch(tool -> "cancellation_policy".equals(tool.get("name")))
+                  ? bookings.cancellationPolicy()
+                  : Map.of());
         }
         Map<String, Object> assistant =
             mapper.convertValue(response, new TypeReference<LinkedHashMap<String, Object>>() {});
@@ -138,7 +145,7 @@ public class AssistantService {
                     ex instanceof SecurityException
                         ? "Sign in to access your own bookings or submit support."
                         : "Tool could not complete this request. Check the route, date or selected"
-                              + " trip.");
+                            + " trip.");
           }
           used.add(Map.of("name", name, "checkedAt", Instant.now()));
           try {

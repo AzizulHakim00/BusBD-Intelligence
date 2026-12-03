@@ -50,7 +50,14 @@ const checkInKey = 'busbd_guard_checkin_v1'
 const safeRead = <T,>(key: string, fallback: T): T => {
   try {
     const value = localStorage.getItem(key)
-    return value ? JSON.parse(value) as T : fallback
+    if (!value) return fallback
+    const parsed: unknown = JSON.parse(value)
+    if (Array.isArray(fallback)) return (Array.isArray(parsed) ? parsed.filter(item => item !== null && typeof item === 'object' && typeof item.id === 'string' && typeof item.origin === 'string' && typeof item.destination === 'string' && typeof item.travelDate === 'string') : fallback) as T
+    if (fallback !== null && typeof fallback === 'object') {
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback
+      return { ...fallback, ...Object.fromEntries(Object.entries(parsed).filter(([key, entry]) => typeof entry === typeof (fallback as Record<string, unknown>)[key])) } as T
+    }
+    return typeof parsed === typeof fallback ? parsed as T : fallback
   } catch {
     return fallback
   }

@@ -169,6 +169,36 @@ class BookingReliabilityTests {
   }
 
   @Test
+  void publishedCancellationPolicyMatchesRefundWindowsAndCutoff() {
+    var policy = booking.cancellationPolicy();
+    var earlyHold = booking.hold(trip.getId(), List.of("2A"), "policy@example.com");
+    var early = booking.confirm(command(earlyHold, "policy@example.com", "MOCK"));
+    var earlyCancelled =
+        booking.cancel(early.get("reference").toString(), "policy@example.com", false, "test");
+    assertEquals(new BigDecimal("900.00"), earlyCancelled.get("refundAmount"));
+    assertEquals(90, policy.get("earlyRefundPercent"));
+    trip.setDepartureTime(OffsetDateTime.now().plusHours(12));
+    store.save(trip);
+    var lateHold = booking.hold(trip.getId(), List.of("2B"), "policy@example.com");
+    var late = booking.confirm(command(lateHold, "policy@example.com", "MOCK"));
+    var lateCancelled =
+        booking.cancel(late.get("reference").toString(), "policy@example.com", false, "test");
+    assertEquals(new BigDecimal("700.00"), lateCancelled.get("refundAmount"));
+    assertEquals(70, policy.get("lateRefundPercent"));
+    trip.setDepartureTime(OffsetDateTime.now().plusHours(3));
+    store.save(trip);
+    var closedHold = booking.hold(trip.getId(), List.of("2C"), "policy@example.com");
+    var closed = booking.confirm(command(closedHold, "policy@example.com", "MOCK"));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            booking.cancel(
+                closed.get("reference").toString(), "policy@example.com", false, "test"));
+    assertEquals(6L, policy.get("cutoffHours"));
+    assertFalse(policy.containsKey("fullRefundHours"));
+  }
+
+  @Test
   void searchUsesBangladeshDateAndCacheEvictsAfterBooking() {
     String origin = store.route(trip.getRouteId()).orElseThrow().getOrigin(),
         destination = store.route(trip.getRouteId()).orElseThrow().getDestination();

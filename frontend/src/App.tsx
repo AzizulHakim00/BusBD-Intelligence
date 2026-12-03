@@ -20,6 +20,7 @@ import PassengerBookingV23 from "./v23/PassengerBookingV23";
 const LiveMapV23 = lazy(() => import("./v23/LiveMapV23"));
 const DriverV23 = lazy(() => import("./v23/DriverV23"));
 import "./platform.css";
+import RecoveryBoundary from "./RecoveryBoundary";
 
 type Page =
   | "search"
@@ -282,9 +283,15 @@ export default function App() {
           </Suspense>
         </section>
       )}
-      <ExperienceLayer />
-      <FeatureHub />
-      <SmartAssistant user={user} />
+      <RecoveryBoundary title="Journey tools are temporarily unavailable.">
+        <ExperienceLayer />
+      </RecoveryBoundary>
+      <RecoveryBoundary title="Travel tools are temporarily unavailable.">
+        <FeatureHub />
+      </RecoveryBoundary>
+      <RecoveryBoundary title="Ask BusBD could not open.">
+        <SmartAssistant user={user} />
+      </RecoveryBoundary>
     </main>
   );
 }
@@ -857,7 +864,6 @@ function BookingDialog({
   );
 }
 function TrackingPage({ onBack }: { onBack: () => void }) {
-  const [error, setError] = useState("");
   return (
     <section className="portal-page">
       <div className="portal-title">
@@ -871,18 +877,11 @@ function TrackingPage({ onBack }: { onBack: () => void }) {
           </p>
         </div>
       </div>
-      {error && (
-        <p role="alert" className="auth-page-error">
-          {error}
-        </p>
-      )}
-      <Suspense fallback={<p role="status">Loading map…</p>}>
-        <LiveMapV23
-          message={(text, isError) => {
-            if (isError) setError(text);
-          }}
-        />
-      </Suspense>
+      <RecoveryBoundary title="The tracking map could not open.">
+        <Suspense fallback={<p role="status">Loading map…</p>}>
+          <LiveMapV23 message={() => undefined} />
+        </Suspense>
+      </RecoveryBoundary>
     </section>
   );
 }

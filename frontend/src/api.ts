@@ -90,10 +90,11 @@ export async function request<T>(
 export const api = {
   assistantStatus: () =>
     request<{ enabled: boolean; model: string }>("/api/assistant/status"),
-  chat: (message: string, sessionId?: string) =>
+  chat: (message: string, sessionId?: string, signal?: AbortSignal) =>
     request<any>("/api/assistant/chat", {
       method: "POST",
       body: JSON.stringify({ message, sessionId }),
+      signal,
     }),
   confirmAction: (action: string) =>
     request<any>(`/api/assistant/actions/${action}/confirm`, {

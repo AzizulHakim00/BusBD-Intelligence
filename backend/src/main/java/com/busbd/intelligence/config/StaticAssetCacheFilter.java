@@ -47,6 +47,7 @@ public class StaticAssetCacheFilter extends OncePerRequestFilter {
     return uri.equals("/")
         || uri.equals("/index.html")
         || uri.equals("/deployment.json")
+        || uri.equals("/sw.js")
         || uri.equals("/login")
         || uri.equals("/register")
         || uri.equals("/account")

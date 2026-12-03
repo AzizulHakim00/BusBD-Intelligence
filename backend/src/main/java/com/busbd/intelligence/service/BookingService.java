@@ -330,18 +330,29 @@ public class BookingService {
 
   public Map<String, Object> cancellationPolicy() {
     return Map.of(
-        "fullRefundHours",
+        "earlyMinimumHours",
         fullRefundHours,
-        "partialRefundHours",
+        "earlyRefundPercent",
+        90,
+        "lateMinimumHours",
         partialRefundHours,
-        "earlyRefundRate",
-        0.9,
-        "lateRefundRate",
-        0.7,
+        "lateRefundPercent",
+        70,
+        "cutoffHours",
+        partialRefundHours,
         "paymentMode",
         "DEMO_ONLY",
-        "note",
-        "No real money is transferred. Online cancellation closes before the configured cutoff.");
+        "summary",
+        "At least "
+            + fullRefundHours
+            + " hours before departure: 90% refund. At least "
+            + partialRefundHours
+            + " but fewer than "
+            + fullRefundHours
+            + " hours before departure: 70% refund. Under "
+            + partialRefundHours
+            + " hours: online cancellation is CLOSED, no online refund can be issued. There is no"
+            + " 100% refund tier. No real money is transferred.");
   }
 
   public Map<String, Object> verifyTicket(String token) {
