@@ -44,6 +44,7 @@ export default function LiveMapV23({ message }: { message: (text: string, error?
       active.add(location.busId)
       const selected = location.busId === selectedBus
       let marker = markers.current.get(location.busId)
+      if (!map.current?.hasLayer(marker as L.Layer)) marker = undefined
       if (!marker) {
         marker = L.circleMarker([location.latitude, location.longitude], {
           radius: selected ? 11 : 8,
@@ -55,7 +56,7 @@ export default function LiveMapV23({ message }: { message: (text: string, error?
       marker.setLatLng([location.latitude, location.longitude])
         .setRadius(selected ? 11 : 8)
         .setStyle({ color: selected ? '#21d7ff' : '#087f5b' })
-        .bindPopup(`<b>${location.registrationNumber || 'BusBD bus'}</b><br>${Math.round(location.speedKph)} km/h<br>${location.stale ? 'Stale GPS' : 'Live GPS'}`)
+        .bindPopup((() => { const content=document.createElement('div');content.textContent=`${location.registrationNumber || 'BusBD bus'} · ${Math.round(location.speedKph)} km/h · ${location.stale ? 'Stale GPS' : location.simulation ? 'Demo GPS' : 'Live GPS'}`;return content })())
     })
     markers.current.forEach((marker, key) => { if (!active.has(key)) { marker.remove(); markers.current.delete(key) } })
 
@@ -78,7 +79,7 @@ export default function LiveMapV23({ message }: { message: (text: string, error?
       {!loading && !locations.length && <div className="v23-empty">The GPS simulator or driver app has not sent a location yet.</div>}
       {locations.map(location => <button key={location.busId} className={selectedBus === location.busId ? 'active' : ''} onClick={() => setSelectedBus(location.busId)}>
         <div><strong>{location.registrationNumber || location.bus || `Bus ${location.busId.slice(0, 8)}`}</strong><span>{location.origin || 'Route'} → {location.destination || 'destination'}</span></div>
-        <div><b>{Math.round(location.speedKph)} km/h</b><small>{location.stale ? `Stale ${location.staleSeconds || 0}s` : 'Live'}</small></div>
+        <div><b>{Math.round(location.speedKph)} km/h</b><small>{location.stale ? `Stale ${location.staleSeconds || 0}s` : location.simulation ? 'Demo GPS' : 'Live'}</small></div>
       </button>)}
       {selected && <section className="v23-live-detail">
         <div><span>Route progress</span><b>{Math.round((selected.routeProgress || 0) * 100)}%</b></div><progress max="1" value={selected.routeProgress || 0} />

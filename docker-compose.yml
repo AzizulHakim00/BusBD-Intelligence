@@ -25,11 +25,6 @@ services:
     ports:
       - "6379:6379"
 
-  ml-service:
-    build: ./ml-service
-    ports:
-      - "8000:8000"
-
   app:
     build: .
     environment:
@@ -38,16 +33,16 @@ services:
       DATABASE_USERNAME: busbd
       DATABASE_PASSWORD: busbd
       REDIS_URL: redis://redis:6379
-      ML_SERVICE_URL: http://ml-service:8000
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_API_KEY_SECONDARY: ${GROQ_API_KEY_SECONDARY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       JWT_SECRET: local-development-secret-change-before-production-123456789
       TICKET_SECRET: local-ticket-secret-change-before-production-123456789
-      DEMO_MODE: "true"
+      DEMO_MODE: ${DEMO_MODE:-true}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
-      ml-service:
         condition: service_started
     ports:
       - "8080:8080"

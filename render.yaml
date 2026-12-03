@@ -1,7 +1,7 @@
 services:
   - type: keyvalue
     name: busbd-redis
-    region: singapore
+    region: oregon
     plan: free
     ipAllowList: []
     maxmemoryPolicy: noeviction
@@ -12,11 +12,11 @@ services:
     repo: https://github.com/AzizulHakim00/BusBD-Intelligence
     branch: main
     runtime: docker
-    region: singapore
+    region: oregon
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health/readiness
-    autoDeployTrigger: commit
+    autoDeployTrigger: checksPass
     renderSubdomainPolicy: enabled
     envVars:
       - key: SPRING_PROFILES_ACTIVE
@@ -49,7 +49,7 @@ services:
       - key: DEMO_MODE
         value: "true"
       - key: DATABASE_FALLBACK_ENABLED
-        value: "true"
+        value: "false"
       - key: DATABASE_PRIMARY_STARTUP_ATTEMPTS
         value: "12"
       - key: DATABASE_PRIMARY_CONNECT_RETRIES
@@ -79,9 +79,9 @@ services:
 
 databases:
   - name: busbd-postgres
-    databaseName: busbd
-    user: busbd
-    region: singapore
+    databaseName: busbd_postgres
+    user: busbd_postgres_user
+    region: oregon
     plan: free
     postgresMajorVersion: "17"
     ipAllowList: []

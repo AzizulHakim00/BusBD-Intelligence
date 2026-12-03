@@ -88,6 +88,11 @@ busbd:
     secret: ${TICKET_SECRET:${JWT_SECRET:change-this-demo-secret-before-production-please-change-this}}
   seat-lock-minutes: ${SEAT_LOCK_MINUTES:5}
   demo-mode: ${DEMO_MODE:true}
+  ai:
+    key: ${GROQ_API_KEY:}
+    secondary-key: ${GROQ_API_KEY_SECONDARY:}
+    model: ${GROQ_MODEL:openai/gpt-oss-120b}
+    url: ${GROQ_API_URL:https://api.groq.com/openai/v1/chat/completions}
   ml-service-url: ${ML_SERVICE_URL:http://ml-service:8000}
   cancellation:
     full-refund-hours: ${FULL_REFUND_HOURS:24}

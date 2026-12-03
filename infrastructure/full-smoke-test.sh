@@ -110,7 +110,7 @@ test "$MISSING_EMAIL_CODE" = "400"
 WRONG_EMAIL_CODE="$(curl --silent --show-error --output "$WORK_DIR/lookup-wrong-email.json" --write-out '%{http_code}' --get --data-urlencode 'email=wrong@busbd.local' "$BASE_URL/api/bookings/$REFERENCE")"
 test "$WRONG_EMAIL_CODE" = "404"
 curl --fail --silent --show-error --get --data-urlencode "email=$EMAIL" "$BASE_URL/api/bookings/$REFERENCE" -o "$WORK_DIR/booking-read.json"
-jq -e --arg reference "$REFERENCE" '.reference == $reference and .status == "CONFIRMED" and (has("passengerEmail") | not) and (has("passengerPhone") | not) and (has("passengers") | not) and (has("ticketToken") | not) and (has("paymentReference") | not)' "$WORK_DIR/booking-read.json" >/dev/null
+jq -e --arg reference "$REFERENCE" '.reference == $reference and .status == "CONFIRMED" and (has("passengerEmail") | not) and (has("passengerPhone") | not) and (has("passengers") | not) and (has("ticketToken") | not) and (has("qrCode") | not) and (has("paymentReference") | not)' "$WORK_DIR/booking-read.json" >/dev/null
 curl --fail --silent --show-error -H "Authorization: Bearer $PASSENGER_TOKEN" "$BASE_URL/api/bookings" -o "$WORK_DIR/my-bookings.json"
 jq -e --arg reference "$REFERENCE" 'map(.reference) | index($reference) != null' "$WORK_DIR/my-bookings.json" >/dev/null
 
@@ -124,7 +124,7 @@ jq -e '.status == "CANCELLED" and .refundStatus == "SIMULATED"' "$WORK_DIR/cance
 log "submitting and classifying passenger support"
 COMPLAINT_PAYLOAD="$(jq -nc --arg email "$EMAIL" '{email:$email,category:"Refund",message:"Please check the refund for my smoke test booking"}')"
 json_post "$BASE_URL/api/complaints" "$COMPLAINT_PAYLOAD" -o "$WORK_DIR/complaint.json"
-jq -e '.aiClassification == "REFUND"' "$WORK_DIR/complaint.json" >/dev/null
+jq -e '.category == "Refund"' "$WORK_DIR/complaint.json" >/dev/null
 
 log "checking secure operations with the seeded administrator"
 ADMIN_LOGIN='{"email":"admin@busbd.local","password":"Admin123!"}'

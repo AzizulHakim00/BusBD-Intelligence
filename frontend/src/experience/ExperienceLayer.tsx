@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { api } from '../api'
 import './experience.css'
 import './journey-guard.css'
 
@@ -46,16 +47,6 @@ const watchKey = 'busbd_journey_watches_v1'
 const contactKey = 'busbd_guard_contact_v1'
 const checkInKey = 'busbd_guard_checkin_v1'
 
-const routeData: Record<string, { fare: number; hours: number; distance: number }> = {
-  'Dhaka|Chattogram': { fare: 1200, hours: 6.2, distance: 265 },
-  "Dhaka|Cox's Bazar": { fare: 1800, hours: 10.5, distance: 390 },
-  'Dhaka|Sylhet': { fare: 1050, hours: 5.4, distance: 240 },
-  'Dhaka|Rajshahi': { fare: 1100, hours: 5.8, distance: 245 },
-  'Chattogram|Sylhet': { fare: 1350, hours: 7.1, distance: 320 },
-  "Chattogram|Cox's Bazar": { fare: 650, hours: 3.6, distance: 150 },
-  'Rajshahi|Sylhet': { fare: 1450, hours: 8.4, distance: 365 }
-}
-
 const safeRead = <T,>(key: string, fallback: T): T => {
   try {
     const value = localStorage.getItem(key)
@@ -78,6 +69,9 @@ const mapLink = (point: GeoPoint) => `https://www.google.com/maps?q=${point.lati
 
 export default function ExperienceLayer() {
   const [open, setOpen] = useState(false)
+  const [scheduled,setScheduled] = useState<any[]>([])
+  const [catalog,setCatalog] = useState<any[]>([])
+  useEffect(()=>{api.routes().then(setCatalog).catch(()=>undefined)},[])
   const [tab, setTab] = useState<'plan' | 'status' | 'guard'>('plan')
   const [origin, setOrigin] = useState('Dhaka')
   const [destination, setDestination] = useState('Chattogram')
@@ -105,17 +99,11 @@ export default function ExperienceLayer() {
     checkedAt: ''
   })
 
+  useEffect(()=>{let active=true;api.trips(origin,destination,travelDate).then(data=>{if(active)setScheduled(data)}).catch(()=>{if(active)setScheduled([])});return()=>{active=false}},[origin,destination,travelDate])
   const estimate = useMemo(() => {
-    const direct = routeData[`${origin}|${destination}`]
-    const reverse = routeData[`${destination}|${origin}`]
-    const route = direct || reverse || { fare: 1250, hours: 6.8, distance: 285 }
-    return {
-      fare: route.fare * passengers,
-      hours: route.hours,
-      distance: route.distance,
-      carbon: Math.round(route.distance * passengers * 0.105)
-    }
-  }, [origin, destination, passengers])
+    const trip=scheduled[0],route=catalog.find(r=>r.origin===origin&&r.destination===destination)
+    return { fare:trip?Number(trip.fare)*passengers:0, hours:trip?(Date.parse(trip.arrivalTime)-Date.parse(trip.departureTime))/3600000:0, distance:route?.distanceKm||0 }
+  }, [scheduled,catalog,origin,destination,passengers])
 
   useEffect(() => {
     setTargetFare(Math.max(100, Math.round(estimate.fare * 0.9 / 50) * 50))
@@ -131,8 +119,8 @@ export default function ExperienceLayer() {
     try {
       const [healthResponse, summaryResponse, gpsResponse] = await Promise.all([
         fetch('/actuator/health', { cache: 'no-store' }),
-        fetch('/api/public/summary', { cache: 'no-store' }),
-        fetch('/api/tracking/locations', { cache: 'no-store' })
+        api.summary().then(data => new Response(JSON.stringify(data))),
+        api.locations().then(data => new Response(JSON.stringify(data)))
       ])
       const health = await healthResponse.json().catch(() => ({ status: 'UNKNOWN' }))
       const summary = await summaryResponse.json().catch(() => ({}))
@@ -200,7 +188,7 @@ export default function ExperienceLayer() {
     window.addEventListener('beforeinstallprompt', captureInstallPrompt)
     window.addEventListener('appinstalled', installed)
     loadStatus()
-    const timer = window.setInterval(loadStatus, 45000)
+    const timer = window.setInterval(() => { if(document.visibilityState==='visible') loadStatus() }, 60000)
 
     return () => {
       observer?.disconnect()
@@ -422,7 +410,7 @@ export default function ExperienceLayer() {
 
     <button className={`journey-orb ${open ? 'active' : ''}`} onClick={() => setOpen(value => !value)} aria-expanded={open} aria-controls="journey-assistant">
       <span className="orb-glyph">✦</span>
-      <span className="orb-label">Journey assistant</span>
+      <span className="orb-label">Journey tools</span>
     </button>
 
     {open && <div className="assistant-backdrop" onMouseDown={event => event.target === event.currentTarget && setOpen(false)}>
@@ -448,10 +436,10 @@ export default function ExperienceLayer() {
           </div>
 
           <div className="estimate-card">
-            <div><span>Estimated total</span><strong>৳{estimate.fare.toLocaleString('en-BD')}</strong></div>
+            <div><span>First departure total</span><strong>{estimate.fare ? `৳${estimate.fare.toLocaleString('en-BD')}` : 'No schedule'}</strong></div>
             <div><span>Journey time</span><strong>{estimate.hours.toFixed(1)}h</strong></div>
             <div><span>Road distance</span><strong>{estimate.distance} km</strong></div>
-            <div><span>CO₂ saved vs car</span><strong>{estimate.carbon} kg</strong></div>
+            <div><span>Departures found</span><strong>{scheduled.length}</strong></div>
           </div>
 
           <div className="assistant-actions">
@@ -466,11 +454,11 @@ export default function ExperienceLayer() {
               <button onClick={createWatch}>{matchingWatch ? 'Update watch' : 'Create watch'}</button>
             </div>
             {watches.length > 0 && <div className="watch-list">{watches.slice(0, 3).map(item => {
-              const current = routeData[`${item.origin}|${item.destination}`] || routeData[`${item.destination}|${item.origin}`]
-              const currentFare = (current?.fare || 1250) * item.passengers
-              return <div key={item.id} className={currentFare <= item.targetFare ? 'target-hit' : ''}>
+              const current = item.origin===origin&&item.destination===destination&&item.travelDate===travelDate ? scheduled[0] : undefined
+              const currentFare = current ? Number(current.fare)*item.passengers : null
+              return <div key={item.id} className={currentFare !== null && currentFare <= item.targetFare ? 'target-hit' : ''}>
                 <button onClick={() => useRoute(item)}><strong>{item.origin} → {item.destination}</strong><span>{item.travelDate} · Target ৳{item.targetFare.toLocaleString('en-BD')}</span></button>
-                <em>{currentFare <= item.targetFare ? 'Target reached' : `Now ৳${currentFare.toLocaleString('en-BD')}`}</em>
+                <em>{currentFare === null ? 'Open route to check' : currentFare <= item.targetFare ? 'Target reached' : `Now ৳${currentFare.toLocaleString('en-BD')}`}</em>
                 <button className="remove-route" onClick={() => removeWatch(item.id)} aria-label={`Remove watch for ${item.origin} to ${item.destination}`}>×</button>
               </div>
             })}</div>}

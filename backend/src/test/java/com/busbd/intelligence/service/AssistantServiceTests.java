@@ -1,0 +1,131 @@
+package com.busbd.intelligence.service;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import com.busbd.intelligence.domain.Complaint;
+import com.busbd.intelligence.repository.PlatformStore;
+import com.fasterxml.jackson.databind.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.web.server.ResponseStatusException;
+
+class AssistantServiceTests {
+  private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+
+  @Test
+  void modelCallsRealSearchAndReceivesItsResult() throws Exception {
+    GroqClient provider = mock(GroqClient.class);
+    PublicDataService data = mock(PublicDataService.class);
+    when(provider.model()).thenReturn("test-model");
+    when(data.trips("Dhaka", "Sylhet", java.time.LocalDate.of(2026, 12, 5), 0, 30))
+        .thenReturn(List.of(Map.of("operator", "Test Bus", "fare", 1200)));
+    when(provider.complete(anyList(), anyList()))
+        .thenReturn(
+            mapper.readTree(
+                "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call1\",\"type\":\"function\",\"function\":{\"name\":\"search_trips\",\"arguments\":\"{\\\"origin\\\":\\\"Dhaka\\\",\\\"destination\\\":\\\"Sylhet\\\",\\\"date\\\":\\\"2026-12-05\\\"}\"}}]}"),
+            mapper.readTree("{\"content\":\"Test Bus costs ৳1200.\"}"));
+    var service =
+        new AssistantService(
+            provider,
+            mapper,
+            data,
+            mock(BookingService.class),
+            mock(TrackingService.class),
+            mock(AssistantActions.class));
+    var result = service.chat(null, "Find a trip", null);
+    assertEquals("Test Bus costs ৳1200.", result.get("reply"));
+    verify(data).trips("Dhaka", "Sylhet", java.time.LocalDate.of(2026, 12, 5), 0, 30);
+    var calls = org.mockito.ArgumentCaptor.forClass(List.class);
+    verify(provider, times(2)).complete(calls.capture(), anyList());
+    assertTrue(calls.getAllValues().getLast().toString().contains("Test Bus"));
+  }
+
+  @Test
+  void bookingToolUsesAuthenticatedIdentityAndRedactsTicketSecrets() throws Exception {
+    GroqClient provider = mock(GroqClient.class);
+    when(provider.model()).thenReturn("test-model");
+    BookingService bookings = mock(BookingService.class);
+    when(bookings.bookingsForUser("owner@example.com"))
+        .thenReturn(
+            List.of(
+                Map.of("reference", "BBD123456", "ticketToken", "SECRET", "qrCode", "SECRET_QR")));
+    when(provider.complete(anyList(), anyList()))
+        .thenReturn(
+            mapper.readTree(
+                "{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call1\",\"type\":\"function\",\"function\":{\"name\":\"my_bookings\",\"arguments\":\"{\\\"email\\\":\\\"victim@example.com\\\"}\"}}]}"),
+            mapper.readTree("{\"content\":\"Your booking is BBD123456.\"}"));
+    var service =
+        new AssistantService(
+            provider,
+            mapper,
+            mock(PublicDataService.class),
+            bookings,
+            mock(TrackingService.class),
+            mock(AssistantActions.class));
+    var auth =
+        new UsernamePasswordAuthenticationToken(
+            "owner@example.com", null, List.of(new SimpleGrantedAuthority("ROLE_PASSENGER")));
+    service.chat(null, "My bookings", auth);
+    verify(bookings).bookingsForUser("owner@example.com");
+    verify(bookings, never()).bookingsForUser("victim@example.com");
+    var calls = org.mockito.ArgumentCaptor.forClass(List.class);
+    verify(provider, times(2)).complete(calls.capture(), anyList());
+    assertFalse(calls.getAllValues().getLast().toString().contains("SECRET_QR"));
+  }
+
+  @Test
+  void guestCannotReadBookings() throws Exception {
+    GroqClient provider = mock(GroqClient.class);
+    when(provider.model()).thenReturn("test-model");
+    BookingService bookings = mock(BookingService.class);
+    when(provider.complete(anyList(), anyList()))
+        .thenReturn(
+            mapper.readTree(
+                "{\"role\":\"assistant\",\"tool_calls\":[{\"id\":\"call1\",\"type\":\"function\",\"function\":{\"name\":\"my_bookings\",\"arguments\":\"{}\"}}]}"),
+            mapper.readTree("{\"content\":\"Please sign in.\"}"));
+    new AssistantService(
+            provider,
+            mapper,
+            mock(PublicDataService.class),
+            bookings,
+            mock(TrackingService.class),
+            mock(AssistantActions.class))
+        .chat(null, "Bookings", null);
+    verifyNoInteractions(bookings);
+  }
+
+  @Test
+  void supportProposalRequiresOwnerConfirmationAndIsSingleUse() {
+    PlatformStore store = mock(PlatformStore.class);
+    when(store.save(any()))
+        .thenAnswer(
+            invocation -> {
+              var entity = invocation.getArgument(0);
+              if (entity instanceof Complaint c) c.setId(UUID.randomUUID());
+              return entity;
+            });
+    var actions = new AssistantActions(store);
+    var proposal = actions.prepare("owner@example.com", "Refund", "Please check my refund");
+    String token = proposal.get("token").toString();
+    verifyNoInteractions(store);
+    assertThrows(SecurityException.class, () -> actions.confirm("other@example.com", token));
+    assertEquals(true, actions.confirm("owner@example.com", token).get("submitted"));
+    assertThrows(SecurityException.class, () -> actions.confirm("owner@example.com", token));
+  }
+
+  @Test
+  void unconfiguredProviderReturnsUnavailable() {
+    var provider =
+        new GroqClient(
+            mapper,
+            "",
+            "",
+            "openai/gpt-oss-120b",
+            "https://api.groq.com/openai/v1/chat/completions");
+    assertFalse(provider.enabled());
+    assertThrows(ResponseStatusException.class, () -> provider.complete(List.of(), List.of()));
+  }
+}

@@ -31,6 +31,7 @@ public class JwtService {
             var now = Instant.now();
             var payload = new LinkedHashMap<String, Object>();
             payload.put("sub", subject);
+            payload.put("jti", UUID.randomUUID().toString());
             payload.put("role", role);
             payload.put("name", name);
             payload.put("iat", now.getEpochSecond());

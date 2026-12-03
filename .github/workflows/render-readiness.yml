@@ -47,14 +47,18 @@ jobs:
           cache = next((item for item in services if item.get('type') == 'keyvalue'), None)
           database = next((item for item in databases if item.get('name') == 'busbd-postgres'), None)
 
+          def env_value(service, key):
+              return next(item.get('value') for item in service.get('envVars', []) if item.get('key') == key)
+
           assert web, 'Render web service is missing'
           assert cache, 'Render Key Value service is missing'
           assert database, 'Render PostgreSQL database is missing'
           assert web.get('runtime') == 'docker'
           assert web.get('branch') == 'main'
-          assert web.get('region') == 'singapore'
+          assert web.get('region') in {'oregon', 'ohio', 'virginia', 'frankfurt', 'singapore'}
           assert web.get('healthCheckPath') == '/actuator/health/readiness'
-          assert web.get('autoDeployTrigger') == 'commit'
+          assert web.get('autoDeployTrigger') == 'checksPass'
+          assert env_value(web, 'DATABASE_FALLBACK_ENABLED') == 'false'
           assert web.get('renderSubdomainPolicy') == 'enabled'
           assert database.get('plan') == 'free'
           assert database.get('region') == web.get('region')

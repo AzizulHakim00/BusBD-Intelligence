@@ -1,5 +1,7 @@
 package com.busbd.intelligence.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.busbd.intelligence.domain.*;
 import com.busbd.intelligence.repository.PlatformStore;
 import org.springframework.boot.CommandLineRunner;
@@ -11,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 @Configuration
+@ConditionalOnProperty(name = "busbd.demo-mode", havingValue = "true")
 public class DataSeeder {
     @Bean
     CommandLineRunner seedData(PlatformStore store, PasswordEncoder encoder) {

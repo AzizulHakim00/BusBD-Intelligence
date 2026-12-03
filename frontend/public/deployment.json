@@ -18,5 +18,13 @@
   "installablePwa": true,
   "offlineShell": true,
   "fullWorkflowSmoke": true,
-  "rootApplication": true
+  "rootApplication": true,
+  "release": "4.0.0",
+  "capabilities": [
+    "dedicated-auth",
+    "transactional-booking",
+    "scoped-operations",
+    "groq-tool-assistant",
+    "read-caching"
+  ]
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'busbd-shell-2026-07-22-5-hardening'
+const CACHE_NAME = 'busbd-shell-2026-12-03-professional-v4'
 const SHELL = ['/', '/favicon.svg', '/manifest.webmanifest', '/deployment.json']
 
 self.addEventListener('install', event => {
