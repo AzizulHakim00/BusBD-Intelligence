@@ -71,11 +71,12 @@ export default function SmartAssistant({ user }: { user: User | null }) {
       window.removeEventListener("keydown", escape);
     };
   }, [open]);
-  useEffect(
-    () =>
-      end.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }),
-    [messages, busy],
-  );
+  useEffect(() => {
+    void end.current?.scrollIntoView?.({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  }, [messages, busy]);
   const send = async (e?: FormEvent, prompt?: string) => {
     e?.preventDefault();
     const value = (prompt || text).trim();

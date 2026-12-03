@@ -52,9 +52,16 @@ export async function request<T>(
         ...init,
         headers,
         cache: "no-store",
-        signal:
-          init.signal ||
-          AbortSignal.timeout(path.includes("/assistant/chat") ? 85000 : 20000),
+        signal: init.signal
+          ? AbortSignal.any([
+              init.signal,
+              AbortSignal.timeout(
+                path.includes("/assistant/chat") ? 85000 : 20000,
+              ),
+            ])
+          : AbortSignal.timeout(
+              path.includes("/assistant/chat") ? 85000 : 20000,
+            ),
       });
     } catch (error) {
       throw new Error(

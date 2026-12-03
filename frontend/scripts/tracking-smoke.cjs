@@ -57,6 +57,11 @@ const server = createServer(async (req, res) => {
       localStorage.setItem("busbd_recent_plans_v4", "{}");
       localStorage.setItem("busbd_journey_watches_v1", '[null,{},"old data"]');
       localStorage.setItem("busbd_guard_contact_v1", "false");
+      const nativeScroll = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function (...args) {
+        nativeScroll.apply(this, args);
+        return Promise.resolve({ interrupted: false });
+      };
     });
     let chatMode = "malformed";
     const errors = [];
@@ -285,6 +290,21 @@ const server = createServer(async (req, res) => {
       0,
     );
     assert.equal(await page.getByLabel("Your question").isEnabled(), true);
+    await page.evaluate(() => {
+      window.busbdOriginalTimeout = AbortSignal.timeout;
+      AbortSignal.timeout = (delay) =>
+        window.busbdOriginalTimeout(delay === 85000 ? 50 : delay);
+    });
+    await page.getByLabel("Your question").fill("Check timeout recovery");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "The request took too long" })
+      .waitFor();
+    assert.equal(await page.getByLabel("Your question").isEnabled(), true);
+    await page.evaluate(() => {
+      AbortSignal.timeout = window.busbdOriginalTimeout;
+    });
     await page.getByRole("button", { name: "Close assistant" }).click();
     let blockChunk = true;
     await page.route("**/assets/LiveMapV23-*.js", (r) =>
