@@ -23,7 +23,7 @@ export async function initializeDevice() {
   if (isMobileApp) document.documentElement.classList.add('mobile-app');
   if (!isNative()) return;
   document.documentElement.dataset.platform = 'native';
-  void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
+  void StatusBar.setStyle({ style: Style.Light }).catch(() => undefined);
   await Keyboard.addListener('keyboardWillShow', () => document.documentElement.classList.add('keyboard-open'));
   await Keyboard.addListener('keyboardWillHide', () => document.documentElement.classList.remove('keyboard-open'));
   await App.addListener('appStateChange', ({ isActive }) => {

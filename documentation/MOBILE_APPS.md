@@ -20,7 +20,7 @@ Open **Actions → BusBD Mobile Apps** in GitHub and select a successful run for
 
 | Artifact | Use |
 | --- | --- |
-| `BusBD-Android-debug` | Extract `app-debug.apk` and install it on an Android device. Allow installation from the app used to open the APK. This is a debug-signed development build. |
+| `BusBD-Android-debug` | Extract `app-debug.apk` and install it on an Android device. Allow installation from the app used to open the APK. This is a debug-signed development build. If Android rejects an update from a previous CI run, uninstall the old development app first; CI debug signing keys can differ, and uninstalling removes local app data. |
 | `BusBD-iOS-simulator` | An unsigned ARM64 simulator `.app` ZIP and iPhone simulator screenshot. It runs on an Apple Silicon Mac simulator, **not on a physical iPhone**. |
 | `BusBD-Android-reports` | Android lint and instrumented test reports. |
 | `BusBD-iOS-build-log` | Xcode build diagnostics. |

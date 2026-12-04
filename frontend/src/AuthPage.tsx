@@ -18,12 +18,15 @@ export default function AuthPage({ mode, navigate, onSuccess }: Props) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [demo, setDemo] = useState(false)
+  const [optionsState, setOptionsState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [optionsAttempt, setOptionsAttempt] = useState(0)
   const [motion, setMotion] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   useEffect(() => {
     let active = true
-    api.authOptions().then(result => { if (active) setDemo(result.demoEnabled) }).catch(() => undefined)
+    setOptionsState('loading')
+    api.authOptions().then(result => { if (active) { setDemo(result.demoEnabled); setOptionsState('ready') } }).catch(() => { if (active) setOptionsState('error') })
     return () => { active = false }
-  }, [])
+  }, [optionsAttempt])
   useEffect(() => { setError(''); setPassword(''); document.title = `${mode === 'login' ? 'Sign in' : 'Create account'} — BusBD Intelligence`; return () => { document.title = 'BusBD Intelligence — Smarter journeys across Bangladesh' } }, [mode])
   const authenticate = async (event?: FormEvent, role?: 'passenger' | 'admin') => {
     event?.preventDefault()
@@ -63,6 +66,7 @@ export default function AuthPage({ mode, navigate, onSuccess }: Props) {
             <button className="auth-submit" type="submit">{busy ? 'Connecting…' : mode === 'login' ? 'Sign in' : 'Create account'}<span aria-hidden="true">→</span></button>
           </fieldset>
         </form>
+        {mode === 'login' && optionsState !== 'ready' && <div className="auth-connection-status" role="status"><p>{optionsState === 'loading' ? 'Connecting to BusBD… Checking demo access.' : 'Demo access could not load. The server may be starting.'}</p>{optionsState === 'error' && <button type="button" onClick={() => setOptionsAttempt(value => value + 1)}>Retry demo access</button>}</div>}
         {mode === 'login' && demo && <div className="auth-demo"><div className="auth-divider"><span>Take a look around</span></div><div className="auth-demo-buttons"><button disabled={!!busy} onClick={() => authenticate(undefined, 'passenger')}><span aria-hidden="true">♙</span><span><b>Demo Passenger</b><small>Explore the traveller experience</small></span></button><button disabled={!!busy} onClick={() => authenticate(undefined, 'admin')}><span aria-hidden="true">▦</span><span><b>Demo Admin</b><small>Explore the operations workspace</small></span></button></div><p>Shared demo accounts. Please use sample information.</p></div>}
         <p className="auth-switch">{mode === 'login' ? 'New to BusBD?' : 'Already have an account?'} <a href={mode === 'login' ? '/register' : '/login'} onClick={e => { e.preventDefault(); navigate(mode === 'login' ? '/register' : '/login') }}>{mode === 'login' ? 'Create an account' : 'Sign in'}</a></p>
       </div><footer className="auth-legal">BusBD Intelligence <span>Thoughtfully connected journeys.</span></footer>

@@ -65,6 +65,8 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
       - run: npm ci --no-audit --no-fund
         working-directory: frontend
       - run: npm run mobile:sync
@@ -94,7 +96,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           working-directory: frontend/android
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          script: |
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest
+            adb shell am start -n com.azizulhakim.busbd/.MainActivity
+            sleep 5
+            adb exec-out screencap -p > app/build/reports/BusBD-Android-emulator.png
       - name: Save Android reports
         if: always()
         uses: actions/upload-artifact@v4

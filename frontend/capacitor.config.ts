@@ -12,8 +12,9 @@ const config: CapacitorConfig = {
   plugins: {
     CapacitorHttp: { enabled: true },
     SplashScreen: { launchAutoHide: false, backgroundColor: '#087f5b', showSpinner: false },
-    StatusBar: { style: 'DARK', backgroundColor: '#f7f8f5' },
-    Keyboard: { resize: 'body', resizeOnFullScreen: true },
+    StatusBar: { style: 'LIGHT', backgroundColor: '#f7f8f5' },
+    Keyboard: { resize: 'native', style: 'LIGHT' },
+    SystemBars: { insetsHandling: 'css', initialViewportFitValueHint: 'cover', style: 'LIGHT' },
   },
 };
 export default config;
