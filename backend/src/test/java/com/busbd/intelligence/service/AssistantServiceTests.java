@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.busbd.intelligence.domain.Complaint;
+import com.busbd.intelligence.domain.RoutePlan;
 import com.busbd.intelligence.repository.PlatformStore;
 import com.fasterxml.jackson.databind.*;
 import java.util.*;
@@ -41,6 +42,72 @@ class AssistantServiceTests {
     var calls = org.mockito.ArgumentCaptor.forClass(List.class);
     verify(provider, times(2)).complete(calls.capture(), anyList());
     assertTrue(calls.getAllValues().getLast().toString().contains("Test Bus"));
+  }
+
+  @Test
+  void banglaSearchCanUseRouteCatalogAndBanglaDateDigits() throws Exception {
+    GroqClient provider = mock(GroqClient.class);
+    PublicDataService data = mock(PublicDataService.class);
+    when(provider.model()).thenReturn("test-model");
+    when(data.routes())
+        .thenReturn(List.of(new RoutePlan("Dhaka", "Chattogram", 264, "Dhaka,Chattogram")));
+    when(data.trips("ঢাকা", "চট্টগ্রাম", java.time.LocalDate.of(2026, 12, 5), 0, 30))
+        .thenReturn(List.of(Map.of("operator", "Actual Bus", "fare", 1600)));
+    var catalog =
+        mapper.valueToTree(
+            Map.of(
+                "role",
+                "assistant",
+                "tool_calls",
+                List.of(
+                    Map.of(
+                        "id",
+                        "catalog",
+                        "type",
+                        "function",
+                        "function",
+                        Map.of("name", "list_routes", "arguments", "{}")))));
+    var search =
+        mapper.valueToTree(
+            Map.of(
+                "role",
+                "assistant",
+                "tool_calls",
+                List.of(
+                    Map.of(
+                        "id",
+                        "search",
+                        "type",
+                        "function",
+                        "function",
+                        Map.of(
+                            "name",
+                            "search_trips",
+                            "arguments",
+                            mapper.writeValueAsString(
+                                Map.of(
+                                    "origin",
+                                    "ঢাকা",
+                                    "destination",
+                                    "চট্টগ্রাম",
+                                    "date",
+                                    "২০২৬-১২-০৫")))))));
+    when(provider.complete(anyList(), anyList()))
+        .thenReturn(
+            catalog, search, mapper.valueToTree(Map.of("content", "Actual Bus costs ৳1600.")));
+    var service =
+        new AssistantService(
+            provider,
+            mapper,
+            data,
+            mock(BookingService.class),
+            mock(TrackingService.class),
+            mock(AssistantActions.class));
+    var result = service.chat(null, "বাংলায় বাস খুঁজুন", null);
+    assertTrue(result.get("reply").toString().contains("1600"));
+    verify(data).routes();
+    verify(data).trips("ঢাকা", "চট্টগ্রাম", java.time.LocalDate.of(2026, 12, 5), 0, 30);
+    verify(provider, times(3)).complete(anyList(), anyList());
   }
 
   @Test

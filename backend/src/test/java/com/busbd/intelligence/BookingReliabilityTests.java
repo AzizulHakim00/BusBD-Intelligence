@@ -199,6 +199,35 @@ class BookingReliabilityTests {
   }
 
   @Test
+  void banglaNamesAndEnglishAliasesFindTheSameScheduledJourney() {
+    var route =
+        store.save(new RoutePlan("Dhaka", "Chattogram", 264, "Dhaka,Cumilla,Feni,Chattogram"));
+    trip.setRouteId(route.getId());
+    store.save(trip);
+    var date = trip.getDepartureTime().atZoneSameInstant(ZoneId.of("Asia/Dhaka")).toLocalDate();
+    for (String[] names :
+        List.of(
+            new String[] {"Dhaka", "Chattogram"},
+            new String[] {"ঢাকা", "চট্টগ্রাম"},
+            new String[] {"Dacca", "Chittagong"})) {
+      assertTrue(
+          data.trips(names[0], names[1], date, 0, 100).stream()
+              .anyMatch(row -> trip.getId().equals(row.get("id"))));
+    }
+    assertEquals(
+        date,
+        TravelNames.date(
+            date.toString()
+                .chars()
+                .mapToObj(
+                    c ->
+                        c >= '0' && c <= '9'
+                            ? String.valueOf((char) ('০' + c - '0'))
+                            : String.valueOf((char) c))
+                .collect(java.util.stream.Collectors.joining())));
+  }
+
+  @Test
   void searchUsesBangladeshDateAndCacheEvictsAfterBooking() {
     String origin = store.route(trip.getRouteId()).orElseThrow().getOrigin(),
         destination = store.route(trip.getRouteId()).orElseThrow().getDestination();

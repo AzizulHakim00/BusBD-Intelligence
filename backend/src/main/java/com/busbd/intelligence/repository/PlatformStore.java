@@ -148,15 +148,21 @@ public class PlatformStore {
             "select t,b,r,o from Trip t, Bus b, RoutePlan r, TransportOperator o where t.busId=b.id"
                 + " and t.routeId=r.id and b.operatorId=o.id and b.active=true and r.active=true"
                 + " and t.status='SCHEDULED' and t.departureTime>=:now and t.departureTime>=:start"
-                + " and t.departureTime<:end and (:origin='' or lower(r.origin)=:origin) and"
-                + " (:destination='' or lower(r.destination)=:destination) order by"
-                + " t.departureTime",
+                + " and t.departureTime<:end and (:origin='' or lower(r.origin) in"
+                + " (:origin,:originAlias)) and (:destination='' or lower(r.destination) in"
+                + " (:destination,:destinationAlias)) order by t.departureTime",
             Object[].class)
         .setParameter("now", now)
         .setParameter("start", start)
         .setParameter("end", end)
         .setParameter("origin", origin.trim().toLowerCase(Locale.ROOT))
+        .setParameter(
+            "originAlias",
+            com.busbd.intelligence.service.TravelNames.city(origin).toLowerCase(Locale.ROOT))
         .setParameter("destination", destination.trim().toLowerCase(Locale.ROOT))
+        .setParameter(
+            "destinationAlias",
+            com.busbd.intelligence.service.TravelNames.city(destination).toLowerCase(Locale.ROOT))
         .setFirstResult(Math.max(0, page) * Math.min(100, Math.max(1, size)))
         .setMaxResults(Math.min(100, Math.max(1, size)))
         .getResultList();

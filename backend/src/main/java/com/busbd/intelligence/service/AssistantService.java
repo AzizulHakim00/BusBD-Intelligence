@@ -48,6 +48,7 @@ public class AssistantService {
         "Groq",
         "tools",
         List.of(
+            "list_routes",
             "search_trips",
             "seat_availability",
             "track_trip",
@@ -87,10 +88,12 @@ public class AssistantService {
                   + " confirmation button; prepare_support_case creates only a proposal. Never"
                   + " claim submitted until confirmed. Clearly label demo GPS and simulated"
                   + " payments. Do not reveal internal IDs except useful booking references. Stay"
-                  + " within transit, booking and support topics. Use concise plain text and short"
-                  + " bullets rather than Markdown tables. Cancellation policy percentages and"
-                  + " cutoffs are exact: never add tiers or promise a refund when online"
-                  + " cancellation is closed."));
+                  + " within transit, booking and support topics. Use list_routes to resolve"
+                  + " unfamiliar place names. A tool error means the lookup failed, not that no"
+                  + " departures exist. If search returns journeys, include their actual times and"
+                  + " fares in the user's language. Use concise plain text and short bullets rather"
+                  + " than Markdown tables. Cancellation policy percentages and cutoffs are exact:"
+                  + " never add tiers or promise a refund when online cancellation is closed."));
       messages.addAll(existing.messages());
       messages.add(Map.of("role", "user", "content", text));
       List<Map<String, Object>> used = new ArrayList<>();
@@ -171,13 +174,27 @@ public class AssistantService {
   private Object tool(
       String name, JsonNode args, Authentication auth, List<Map<String, Object>> proposals) {
     return switch (name) {
+      case "list_routes" ->
+          data.routes().stream()
+              .filter(route -> route.isActive())
+              .limit(100)
+              .map(
+                  route ->
+                      Map.of(
+                          "origin",
+                          route.getOrigin(),
+                          "destination",
+                          route.getDestination(),
+                          "distanceKm",
+                          route.getDistanceKm()))
+              .toList();
       case "search_trips" ->
           data.trips(
               args.path("origin").asText(""),
               args.path("destination").asText(""),
               args.path("date").asText("").isBlank()
                   ? null
-                  : LocalDate.parse(args.path("date").asText()),
+                  : TravelNames.date(args.path("date").asText()),
               0,
               30);
       case "seat_availability" -> bookings.seatMap(UUID.fromString(args.path("tripId").asText()));
@@ -257,8 +274,15 @@ public class AssistantService {
     Map<String, Object> string = Map.of("type", "string");
     return List.of(
         definition(
+            "list_routes",
+            "List the actual supported route and city names. Use this to resolve an unfamiliar"
+                + " spelling or check the available routes.",
+            Map.of(),
+            List.of()),
+        definition(
             "search_trips",
-            "Search actual scheduled departures. Use YYYY-MM-DD in Bangladesh local time.",
+            "Search actual scheduled departures. Bangla city names and common aliases such as"
+                + " Chittagong are supported. Use YYYY-MM-DD in Bangladesh local time.",
             Map.of("origin", string, "destination", string, "date", string),
             List.of("origin", "destination", "date")),
         definition(
