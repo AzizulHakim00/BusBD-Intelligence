@@ -22,7 +22,17 @@ class AssistantServiceTests {
     PublicDataService data = mock(PublicDataService.class);
     when(provider.model()).thenReturn("test-model");
     when(data.trips("Dhaka", "Sylhet", java.time.LocalDate.of(2026, 12, 5), 0, 30))
-        .thenReturn(List.of(Map.of("operator", "Test Bus", "fare", 1200)));
+        .thenReturn(
+            List.of(
+                Map.of(
+                    "operator",
+                    "Test Bus",
+                    "fare",
+                    1200,
+                    "departureTime",
+                    java.time.OffsetDateTime.parse("2026-12-04T22:30:00Z"),
+                    "arrivalTime",
+                    java.time.OffsetDateTime.parse("2026-12-05T07:10:00Z"))));
     when(provider.complete(anyList(), anyList()))
         .thenReturn(
             mapper.readTree(
@@ -42,6 +52,11 @@ class AssistantServiceTests {
     var calls = org.mockito.ArgumentCaptor.forClass(List.class);
     verify(provider, times(2)).complete(calls.capture(), anyList());
     assertTrue(calls.getAllValues().getLast().toString().contains("Test Bus"));
+    String context = calls.getAllValues().getLast().toString();
+    assertTrue(context.contains("2026-12-05 04:30"));
+    assertTrue(context.contains("2026-12-05 13:10"));
+    assertTrue(context.contains("+06:00"));
+    assertFalse(context.contains("2026-12-04T22:30"));
   }
 
   @Test

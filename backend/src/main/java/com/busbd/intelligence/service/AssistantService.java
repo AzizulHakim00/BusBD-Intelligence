@@ -189,14 +189,18 @@ public class AssistantService {
                           route.getDistanceKm()))
               .toList();
       case "search_trips" ->
-          data.trips(
-              args.path("origin").asText(""),
-              args.path("destination").asText(""),
-              args.path("date").asText("").isBlank()
-                  ? null
-                  : TravelNames.date(args.path("date").asText()),
-              0,
-              30);
+          data
+              .trips(
+                  args.path("origin").asText(""),
+                  args.path("destination").asText(""),
+                  args.path("date").asText("").isBlank()
+                      ? null
+                      : TravelNames.date(args.path("date").asText()),
+                  0,
+                  30)
+              .stream()
+              .map(this::localJourney)
+              .toList();
       case "seat_availability" -> bookings.seatMap(UUID.fromString(args.path("tripId").asText()));
       case "track_trip" -> tracking.trip(UUID.fromString(args.path("tripId").asText()));
       case "my_bookings" -> {
@@ -216,7 +220,7 @@ public class AssistantService {
                           "totalAmount",
                           "status",
                           "refundStatus")) safe.put(key, b.get(key));
-                  return safe;
+                  return localJourney(safe);
                 })
             .toList();
       }
@@ -237,6 +241,23 @@ public class AssistantService {
       }
       default -> throw new IllegalArgumentException("Unknown tool");
     };
+  }
+
+  private Map<String, Object> localJourney(Map<String, Object> journey) {
+    Map<String, Object> local = new LinkedHashMap<>(journey);
+    local.put("timeZone", "Asia/Dhaka");
+    for (String field : List.of("departureTime", "arrivalTime")) {
+      Object value = journey.get(field);
+      if (value == null) continue;
+      var time =
+          java.time.OffsetDateTime.parse(value.toString())
+              .atZoneSameInstant(ZoneId.of("Asia/Dhaka"));
+      local.put(field, time.toOffsetDateTime().toString());
+      local.put(
+          field.equals("departureTime") ? "departureLocal" : "arrivalLocal",
+          time.format(java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")));
+    }
+    return local;
   }
 
   private boolean authenticated(Authentication a) {

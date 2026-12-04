@@ -66,3 +66,5 @@ The assistant validates reply metadata, keeps failed questions for retry, suppor
 Modern browsers can return a Promise from `scrollIntoView()`. Assistant scroll effects explicitly discard that return value rather than returning it to React as an effect cleanup function. The browser regression exercises Promise-returning scrolling in addition to the native installed browser behavior.
 
 Search preserves exact configured city names and also recognizes Bangla names and common aliases (for example ঢাকা/Dacca and চট্টগ্রাম/Chittagong). The assistant accepts Bangla digits in ISO dates and can inspect the actual route catalog before searching. Live Bangla validation compares the returned journeys with the same English public search; invoking a tool alone is not treated as a successful lookup.
+
+Assistant journey context converts every departure/arrival to `Asia/Dhaka` before calling the model and supplies explicit local date/time fields. This avoids displaying the UTC clock value as a Bangladesh departure. Personal booking context uses the same conversion while retaining its existing privacy redaction.
