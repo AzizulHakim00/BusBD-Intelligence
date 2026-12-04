@@ -129,7 +129,7 @@ const server = createServer(async (req, res) => {
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
-            reply: "Checked the current policy.",
+            reply: 'Checked the **current policy**. <img src=x onerror="alert(1)">',
             toolsUsed: [
               {
                 name: "cancellation_policy",
@@ -279,6 +279,17 @@ const server = createServer(async (req, res) => {
     await page
       .getByText("24+ hours before departure: 90% refund.", { exact: true })
       .waitFor();
+    assert.equal(
+      await page
+        .locator(".smart-message.assistant strong")
+        .filter({ hasText: "current policy" })
+        .count(),
+      1,
+    );
+    assert.equal(await page.locator(".smart-message.assistant img").count(), 0);
+    const answer = await page.locator(".smart-message.assistant").innerText();
+    assert(answer.includes('<img src=x onerror="alert(1)">'));
+    assert(!answer.includes("**"));
     assert.equal(await page.locator(".smart-message.user").count(), 1);
     chatMode = "slow";
     await page.getByLabel("Your question").fill("Check another trip");

@@ -21,6 +21,21 @@ type Message = {
     cutoffHours: number;
   };
 };
+
+function AssistantText({ content }: { content: string }) {
+  return (
+    <p>
+      {content.split(/(\*\*[^*\n]+\*\*)/g).map((part, index) =>
+        part.startsWith("**") && part.endsWith("**") ? (
+          <strong key={index}>{part.slice(2, -2)}</strong>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  );
+}
+
 export default function SmartAssistant({ user }: { user: User | null }) {
   const [open, setOpen] = useState(false),
     [messages, setMessages] = useState<Message[]>([]),
@@ -248,7 +263,11 @@ export default function SmartAssistant({ user }: { user: User | null }) {
                     <small>Demo estimates. No real money is transferred.</small>
                   </section>
                 )}
-                <p>{m.content}</p>
+                {m.role === "assistant" ? (
+                  <AssistantText content={m.content} />
+                ) : (
+                  <p>{m.content}</p>
+                )}
                 {!!m.tools?.length && (
                   <details>
                     <summary>
