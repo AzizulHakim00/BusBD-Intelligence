@@ -9,6 +9,7 @@ on:
 jobs:
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     defaults:
       run:
         working-directory: frontend
@@ -19,7 +20,17 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - name: Cache browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install browser system dependencies
+        timeout-minutes: 3
+        run: npx playwright install-deps chromium
+      - name: Install headless Chromium
+        timeout-minutes: 3
+        run: npx playwright install --only-shell chromium
       - run: npm run test:auth
       - run: npm run test:tracking
 
