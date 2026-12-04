@@ -1,3 +1,7 @@
+import { initializeSession } from "./mobile/session";
+import { initializeDevice, hideNativeSplash } from "./mobile/device";
+import { MobileConnectionStatus } from "./mobile/MobileShell";
+import { isMobileApp } from "./mobile/platform";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
@@ -5,6 +9,7 @@ import RecoveryBoundary, { reloadLatestApplication } from "./RecoveryBoundary";
 import "./fonts.css";
 import "./styles.css";
 import "./app-overrides.css";
+import "./mobile/mobile.css";
 
 if (window.location.hostname === "busbd-intelligence-7o16.onrender.com") {
   window.location.replace(
@@ -15,17 +20,19 @@ if (window.location.hostname === "busbd-intelligence-7o16.onrender.com") {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <RecoveryBoundary>
-      <App />
-    </RecoveryBoundary>
-  </React.StrictMode>,
-);
+async function startApplication() {
+  await initializeSession();
+  await initializeDevice().catch(() => undefined);
+  ReactDOM.createRoot(document.getElementById("root")!).render(
+    <React.StrictMode><RecoveryBoundary><MobileConnectionStatus /><App /></RecoveryBoundary></React.StrictMode>,
+  );
+  hideNativeSplash();
+}
+void startApplication();
 
 const localHostnames = new Set(["localhost", "127.0.0.1", "::1"]);
 if (
-  "serviceWorker" in navigator &&
+  !isMobileApp && "serviceWorker" in navigator &&
   !localHostnames.has(window.location.hostname)
 ) {
   window.addEventListener("load", () => {

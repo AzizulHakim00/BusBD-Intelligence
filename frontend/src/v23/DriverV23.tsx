@@ -1,3 +1,4 @@
+import { deviceLocation } from "../mobile/location";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import type { DriverAssignment, User } from "../types";
@@ -55,7 +56,7 @@ export default function DriverV23({
   useEffect(
     () => () => {
       if (watchRef.current !== null)
-        navigator.geolocation.clearWatch(watchRef.current);
+        deviceLocation.clearWatch(watchRef.current);
     },
     [],
   );
@@ -126,10 +127,10 @@ export default function DriverV23({
     if (!selected) return message("Choose an assigned trip first.", true);
     if (selected.status !== "IN_PROGRESS")
       return message("Start the journey before sharing GPS.", true);
-    if (!navigator.geolocation)
+    if (!deviceLocation.available())
       return message("This browser does not support GPS.", true);
     flushQueue();
-    watchRef.current = navigator.geolocation.watchPosition(
+    watchRef.current = deviceLocation.watchPosition(
       async (position) => {
         const point: QueuedPoint = {
           busId: selected.busId,
@@ -158,10 +159,12 @@ export default function DriverV23({
 
   const stopSharing = () => {
     if (watchRef.current !== null)
-      navigator.geolocation.clearWatch(watchRef.current);
+      deviceLocation.clearWatch(watchRef.current);
     watchRef.current = null;
     setSharing(false);
   };
+
+  useEffect(() => { const pause = () => stopSharing(); window.addEventListener('busbd:app-paused', pause); return () => window.removeEventListener('busbd:app-paused', pause); }, []);
 
   const report = async (event: FormEvent) => {
     event.preventDefault();

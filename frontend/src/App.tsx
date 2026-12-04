@@ -1,3 +1,6 @@
+import { isMobileApp } from "./mobile/platform";
+import { MobileHeader, MobileNavigation } from "./mobile/MobileShell";
+import { consumeInitialRoute } from "./mobile/device";
 import {
   FormEvent,
   lazy,
@@ -120,8 +123,9 @@ export default function App() {
   }, [language]);
   const [busy, setBusy] = useState(false);
 
-  const navigate = useCallback((path: string) => {
-    window.history.pushState({}, "", path);
+  const navigate = useCallback((path: string, replace = false) => {
+    if (replace) window.history.replaceState({}, "", path);
+    else if (window.location.pathname + window.location.search !== path) window.history.pushState({}, "", path);
     setPage(pageFromPath());
     window.scrollTo({ top: 0 });
   }, []);
@@ -132,10 +136,12 @@ export default function App() {
     const expired = () => {
       saveToken(null);
       setUser(null);
-      navigate("/login");
+      navigate("/login", isMobileApp);
     };
     window.addEventListener("busbd:session-expired", expired);
     window.addEventListener("popstate", back);
+    const launchRoute = consumeInitialRoute();
+    if (launchRoute) navigate(launchRoute, true);
     window.addEventListener("busbd:navigate", external);
     return () => {
       window.removeEventListener("busbd:session-expired", expired);
@@ -150,10 +156,17 @@ export default function App() {
     api
       .me()
       .then((value) => {
-        if (active && token() === initialToken) setUser(value);
+        if (active && token() === initialToken) {
+          setUser(value);
+          window.dispatchEvent(new CustomEvent("busbd:session-unavailable", { detail: false }));
+        }
       })
       .catch(() => {
-        if (active && token() === initialToken) saveToken(null);
+        // A temporary network outage must not delete a valid mobile session.
+        if (active && token() === initialToken) {
+          if (!isMobileApp) saveToken(null);
+          else window.dispatchEvent(new CustomEvent("busbd:session-unavailable", { detail: true }));
+        }
       })
       .finally(() => {
         if (active) setSessionLoading(false);
@@ -164,11 +177,11 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (sessionLoading) return;
-    if ((page === "account" || page === "driver") && !user) navigate("/login");
+    if ((page === "account" || page === "driver") && !user) navigate("/login", isMobileApp);
     if (page === "driver" && user && user.role !== "DRIVER")
       navigate("/account");
     if (page === "operations" && (!user || !operationalRoles.has(user.role)))
-      navigate(user ? "/account" : "/login");
+      navigate(user ? "/account" : "/login", isMobileApp);
   }, [page, user, sessionLoading, navigate]);
   const go = (next: Page) => navigate(next === "search" ? "/" : `/${next}`);
   const logout = () => {
@@ -178,7 +191,7 @@ export default function App() {
       .finally(() => {
         saveToken(null);
         setUser(null);
-        navigate("/login");
+        navigate("/login", isMobileApp);
       });
   };
   const showNotice = useCallback(
@@ -200,6 +213,7 @@ export default function App() {
         : result.user.role === "DRIVER"
           ? "/driver"
           : "/account",
+      isMobileApp,
     );
   };
   if (page === "login" || page === "register")
@@ -209,13 +223,14 @@ export default function App() {
   return (
     <main className="site-shell">
       {busy && <div className="loading-line" />}
-      <Topbar
+      {isMobileApp ? <MobileHeader user={user} language={language} toggleLanguage={() => setLanguage(value => value === 'EN' ? 'বাংলা' : 'EN')} /> : <Topbar
         page={page}
         language={language}
         setLanguage={setLanguage}
         go={go}
         user={user}
-      />
+      />}
+      {isMobileApp && <MobileNavigation page={page} user={user} />}
       {notice && (
         <div className="notice-bar">
           <span>{notice.text}</span>

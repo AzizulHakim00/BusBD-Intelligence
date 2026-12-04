@@ -1,0 +1,150 @@
+name: BusBD Mobile Apps
+on:
+  push:
+    branches: [mobile-apps]
+  pull_request:
+    branches: [mobile-apps]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: mobile-playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install browser
+        timeout-minutes: 4
+        run: |
+          npx playwright install-deps chromium
+          npx playwright install --only-shell chromium
+      - name: Verify existing website
+        run: |
+          npm run build
+          npm run test:auth
+          npm run test:tracking
+      - name: Verify mobile UI and native configuration
+        run: |
+          npm run mobile:sync
+          npm run mobile:check
+          npm run test:mobile
+
+  android:
+    needs: interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - run: npm run mobile:sync
+        working-directory: frontend
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Build installable Android APK
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug lintDebug
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BusBD-Android-debug
+          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+      - name: Allow emulator acceleration
+        run: sudo chmod 666 /dev/kvm
+      - name: Run native Android smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          working-directory: frontend/android
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
+      - name: Save Android reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BusBD-Android-reports
+          path: |
+            frontend/android/app/build/reports/
+            frontend/android/app/build/outputs/androidTest-results/
+          retention-days: 14
+
+  ios:
+    needs: interface
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - run: npm run mobile:sync
+        working-directory: frontend
+      - name: Build unsigned iOS simulator app
+        working-directory: frontend
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build > "$RUNNER_TEMP/busbd-ios-build.log" 2>&1 || { tail -100 "$RUNNER_TEMP/busbd-ios-build.log"; exit 1; }
+      - name: Launch on iPhone simulator
+        working-directory: frontend
+        run: |
+          SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for devices in d["devices"].values() for v in devices if "iPhone" in v["name"] and v["isAvailable"]))')
+          xcrun simctl boot "$SIMULATOR_ID" || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl install "$SIMULATOR_ID" ios/build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$SIMULATOR_ID" com.azizulhakim.busbd
+          sleep 12
+          xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/BusBD-iPhone-simulator.png"
+          ditto -c -k --sequesterRsrc --keepParent ios/build/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/BusBD-iOS-simulator.zip"
+      - name: Save iOS simulator app and screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: BusBD-iOS-simulator
+          path: |
+            ${{ runner.temp }}/BusBD-iOS-simulator.zip
+            ${{ runner.temp }}/BusBD-iPhone-simulator.png
+          retention-days: 30
+      - name: Save iOS diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BusBD-iOS-build-log
+          path: ${{ runner.temp }}/busbd-ios-build.log
+          retention-days: 14

@@ -45,10 +45,12 @@ export default function SmartAssistant({ user }: { user: User | null }) {
     [session, setSession] = useState<string>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  useEffect(() => { const close = () => setOpen(false); window.addEventListener('busbd:close-overlays', close); return () => window.removeEventListener('busbd:close-overlays', close) }, []);
   const [enabled, setEnabled] = useState<boolean | null>(null),
     [submitted, setSubmitted] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null),
     conversation = useRef<HTMLDivElement>(null);
+  useEffect(() => { const show = () => setOpen(true); window.addEventListener('busbd:open-assistant', show); return () => window.removeEventListener('busbd:open-assistant', show); }, []);
   const pending = useRef<AbortController | null>(null);
   const lastQuestion = useRef("");
   useEffect(

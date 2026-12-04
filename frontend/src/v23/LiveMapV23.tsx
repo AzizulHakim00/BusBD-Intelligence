@@ -1,3 +1,4 @@
+import { deviceLocation } from "../mobile/location";
 import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -197,7 +198,7 @@ export default function LiveMapV23({
       if (animation.current !== null) cancelAnimationFrame(animation.current);
       animation.current = null;
       if (locationWatch.current !== null)
-        navigator.geolocation?.clearWatch(locationWatch.current);
+        deviceLocation.clearWatch(locationWatch.current);
       locationWatch.current = null;
       routeLayers.current = null;
       roadPath.current = null;
@@ -453,7 +454,7 @@ export default function LiveMapV23({
 
   const locate = () => {
     setLocationError("");
-    if (!navigator.geolocation) {
+    if (!deviceLocation.available()) {
       setLocationError(
         "Location is not supported by this browser. The bus map still works.",
       );
@@ -470,7 +471,7 @@ export default function LiveMapV23({
     }
     setLocating(true);
     let first = true;
-    locationWatch.current = navigator.geolocation.watchPosition(
+    locationWatch.current = deviceLocation.watchPosition(
       (position) => {
         if (!alive.current) return;
         const { latitude, longitude, accuracy } = position.coords;
@@ -500,7 +501,7 @@ export default function LiveMapV23({
             : "Your location could not be found. Check device location settings and try again.",
         );
         if (locationWatch.current !== null)
-          navigator.geolocation.clearWatch(locationWatch.current);
+          deviceLocation.clearWatch(locationWatch.current);
         locationWatch.current = null;
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
@@ -508,7 +509,7 @@ export default function LiveMapV23({
   };
   const hideLocation = () => {
     if (locationWatch.current !== null)
-      navigator.geolocation?.clearWatch(locationWatch.current);
+      deviceLocation.clearWatch(locationWatch.current);
     locationWatch.current = null;
     setUserPosition(null);
     setLocating(false);
@@ -518,6 +519,8 @@ export default function LiveMapV23({
     accuracyCircle.current?.remove();
     accuracyCircle.current = null;
   };
+
+  useEffect(() => { const pause = () => hideLocation(); const resume = () => { void load(); }; window.addEventListener('busbd:app-paused', pause); window.addEventListener('busbd:app-active', resume); return () => { window.removeEventListener('busbd:app-paused', pause); window.removeEventListener('busbd:app-active', resume); }; }, [load]);
 
   const center = selected
     ? `${selected.latitude},${selected.longitude}`

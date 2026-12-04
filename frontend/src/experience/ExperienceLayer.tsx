@@ -1,5 +1,8 @@
+import { isMobileApp } from '../mobile/platform'
 import { useEffect, useMemo, useState } from 'react'
-import { api } from '../api'
+import { api, request } from '../api'
+import { deviceLocation } from '../mobile/location'
+import { copyText } from '../mobile/device'
 import './experience.css'
 import './journey-guard.css'
 
@@ -76,6 +79,8 @@ const mapLink = (point: GeoPoint) => `https://www.google.com/maps?q=${point.lati
 
 export default function ExperienceLayer() {
   const [open, setOpen] = useState(false)
+  useEffect(() => { const close = () => setOpen(false); window.addEventListener('busbd:close-overlays', close); return () => window.removeEventListener('busbd:close-overlays', close) }, [])
+  useEffect(() => { const openGuard = () => { setTab('guard'); setOpen(true) }; window.addEventListener('busbd:open-guard', openGuard); return () => window.removeEventListener('busbd:open-guard', openGuard) }, [])
   const [scheduled,setScheduled] = useState<any[]>([])
   const [catalog,setCatalog] = useState<any[]>([])
   useEffect(()=>{api.routes().then(setCatalog).catch(()=>undefined)},[])
@@ -125,7 +130,7 @@ export default function ExperienceLayer() {
     setSnapshot(current => ({ ...current, loading: true, online: navigator.onLine }))
     try {
       const [healthResponse, summaryResponse, gpsResponse] = await Promise.all([
-        fetch('/actuator/health', { cache: 'no-store' }),
+        request('/actuator/health').then(data => new Response(JSON.stringify(data))),
         api.summary().then(data => new Response(JSON.stringify(data))),
         api.locations().then(data => new Response(JSON.stringify(data)))
       ])
@@ -314,9 +319,9 @@ export default function ExperienceLayer() {
   }
 
   const captureLocation = () => {
-    if (!navigator.geolocation) return flash('Location is not supported on this device.')
+    if (!deviceLocation.available()) return flash('Location is not supported on this device.')
     setLocating(true)
-    navigator.geolocation.getCurrentPosition(
+    deviceLocation.getCurrentPosition(
       position => {
         setLocation({
           latitude: Number(position.coords.latitude.toFixed(6)),
@@ -350,7 +355,7 @@ export default function ExperienceLayer() {
 
   const copyText = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(value)
+      await copyText(value)
     } catch {
       const area = document.createElement('textarea')
       area.value = value
@@ -488,10 +493,10 @@ export default function ExperienceLayer() {
             <button onClick={() => openNavigation('Support')}><b>◎</b><span>Passenger support</span></button>
             <button onClick={() => openNavigation('Operations')}><b>✦</b><span>Operations portal</span></button>
           </div>
-          <section className="install-card">
+          {!isMobileApp && <section className="install-card">
             <div><span>Installable travel companion</span><h3>Faster launch and resilient offline shell</h3><p>BusBD can be installed on supported phones and desktops. Live data still requires a connection.</p></div>
             <button onClick={installApp}>{installPrompt ? 'Install BusBD' : 'Installation help'}</button>
-          </section>
+          </section>}
           <button className="status-refresh" onClick={loadStatus} disabled={snapshot.loading}>{snapshot.loading ? 'Refreshing live data…' : 'Refresh system snapshot'}</button>
         </div> : <div className="assistant-body guard-body">
           <section className="guard-hero">

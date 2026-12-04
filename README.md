@@ -2,6 +2,10 @@
 
 A full-stack intercity bus platform for Bangladesh, built with Spring Boot 3, Java 21, React, TypeScript, PostgreSQL and Redis. It combines passenger booking, operator administration, driver tracking and a Groq-powered assistant grounded in application data.
 
+## Android and iOS applications
+
+The separate `mobile-apps` branch includes native Capacitor projects with bundled UI, secure session storage, phone navigation, foreground GPS and automated Android/iOS builds. See [mobile setup, downloads and iPhone signing](documentation/MOBILE_APPS.md). Website deployment continues to use `main`.
+
 ## Passenger experience
 
 - Dedicated illustrated `/login` and `/register` pages, with Demo Passenger and Demo Admin buttons beneath Sign in.

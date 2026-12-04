@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 108 108">
+  <rect width="108" height="108" fill="#087f5b"/>
+  <g id="bus-mark">
+    <rect x="30" y="23" width="48" height="56" rx="12" fill="#fff"/>
+    <rect x="36" y="30" width="36" height="21" rx="5" fill="#beeedd"/>
+    <path d="M54 31v19" stroke="#087f5b" stroke-width="3"/>
+    <path d="M43 58h22" stroke="#087f5b" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="41" cy="68" r="3" fill="#087f5b"/><circle cx="67" cy="68" r="3" fill="#087f5b"/>
+    <rect x="35" y="76" width="8" height="9" rx="3" fill="#fff"/><rect x="65" y="76" width="8" height="9" rx="3" fill="#fff"/>
+  </g>
+</svg>

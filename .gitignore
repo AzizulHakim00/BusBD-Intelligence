@@ -6,3 +6,5 @@ backend/target/
 .env.*
 !.env.example
 backend/src/main/resources/static/
+frontend/mobile-test-results/
+frontend/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/

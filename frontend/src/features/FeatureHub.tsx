@@ -1,3 +1,5 @@
+import { isMobileApp } from '../mobile/platform'
+import { request } from "../api";
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import './feature-hub.css'
 
@@ -92,17 +94,6 @@ const durationLabel = (start: string, end: string) => {
 const timeLabel = (value: string) => new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 const dateLabel = (value: string) => new Date(value).toLocaleString('en-BD', { dateStyle: 'medium', timeStyle: 'short' })
 
-async function request<T>(path: string, init: RequestInit = {}, authToken?: string | null): Promise<T> {
-  const headers = new Headers(init.headers)
-  if (init.body) headers.set('Content-Type', 'application/json')
-  if (authToken) headers.set('Authorization', `Bearer ${authToken}`)
-  const response = await fetch(path, { ...init, headers, cache: 'no-store' })
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({ error: response.statusText }))
-    throw new Error(body.error || body.message || response.statusText || `Request failed (${response.status})`)
-  }
-  return response.status === 204 ? undefined as T : response.json()
-}
 
 const nativeValue = (element: HTMLInputElement | HTMLSelectElement, value: string) => {
   const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype
@@ -125,6 +116,8 @@ function applyRouteToSearch(origin: string, destination: string) {
 
 export default function FeatureHub() {
   const [open, setOpen] = useState(false)
+  useEffect(() => { const close = () => setOpen(false); window.addEventListener('busbd:close-overlays', close); return () => window.removeEventListener('busbd:close-overlays', close) }, [])
+  useEffect(() => { const openTools = (event: Event) => { setTab((event as CustomEvent).detail === 'verify' ? 'verify' : 'compare'); setOpen(true) }; window.addEventListener('busbd:open-feature', openTools); return () => window.removeEventListener('busbd:open-feature', openTools) }, [])
   const [tab, setTab] = useState<HubTab>('compare')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -180,7 +173,7 @@ export default function FeatureHub() {
       <section className="feature-hub" id="busbd-feature-hub" role="dialog" aria-modal="true" aria-label="BusBD feature hub">
         <header className="feature-hub-head">
           <div><span className="feature-hub-kicker"><i /> Connected services</span><h2>One place for every journey.</h2><p>Compare, manage, verify and operate with BusBD.</p></div>
-          <div className="feature-hub-head-actions"><button onClick={installApp}>＋ Install app</button><button className="feature-hub-close" onClick={() => setOpen(false)}>×</button></div>
+          <div className="feature-hub-head-actions">{!isMobileApp && <button onClick={installApp}>＋ Install app</button>}<button className="feature-hub-close" onClick={() => setOpen(false)}>×</button></div>
         </header>
 
         <nav className="feature-hub-tabs" aria-label="Feature hub sections">

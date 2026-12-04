@@ -1,3 +1,6 @@
+import { apiUrl } from "./mobile/platform";
+import { readSession, storeSession } from "./mobile/session";
+import { boundedFetch } from "./mobile/transport";
 import type {
   BookingView,
   DriverAssignment,
@@ -8,8 +11,8 @@ import type {
   User,
 } from "./types";
 
-const tokenKey = "busbd_token";
-export const token = () => localStorage.getItem(tokenKey);
+export const token = readSession;
+export class ApiError extends Error { constructor(message: string, public readonly status: number) { super(message); this.name = "ApiError"; } }
 const reads = new Map<string, { until: number; value: unknown }>();
 const pending = new Map<string, Promise<unknown>>();
 let generation = 0;
@@ -20,9 +23,7 @@ export const invalidateReads = () => {
 };
 export const saveToken = (value: string | null) => {
   invalidateReads();
-  value
-    ? localStorage.setItem(tokenKey, value)
-    : localStorage.removeItem(tokenKey);
+  storeSession(value);
 };
 
 export async function request<T>(
@@ -48,21 +49,7 @@ export async function request<T>(
     if (token()) headers.set("Authorization", `Bearer ${token()}`);
     let response: Response;
     try {
-      response = await fetch(path, {
-        ...init,
-        headers,
-        cache: "no-store",
-        signal: init.signal
-          ? AbortSignal.any([
-              init.signal,
-              AbortSignal.timeout(
-                path.includes("/assistant/chat") ? 85000 : 20000,
-              ),
-            ])
-          : AbortSignal.timeout(
-              path.includes("/assistant/chat") ? 85000 : 20000,
-            ),
-      });
+      response = await boundedFetch(apiUrl(path), { ...init, headers, cache: "no-store" }, path.includes("/assistant/chat") ? 85000 : 20000);
     } catch (error) {
       throw new Error(
         (error as Error).name === "TimeoutError"
@@ -76,7 +63,7 @@ export async function request<T>(
         .catch(() => ({ error: response.statusText }));
       if (response.status === 401)
         window.dispatchEvent(new Event("busbd:session-expired"));
-      throw new Error(body.error || body.message || response.statusText);
+      throw new ApiError(body.error || body.message || response.statusText, response.status);
     }
     const value =
       response.status === 204 ? (undefined as T) : await response.json();

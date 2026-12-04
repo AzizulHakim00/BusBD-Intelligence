@@ -11,5 +11,5 @@ export default defineConfig({
       '/actuator': 'http://localhost:8080'
     }
   },
-  build: { outDir: 'dist', sourcemap: false }
+  build: { outDir: 'dist', sourcemap: false, target: ['es2020', 'safari16.4'] }
 })
