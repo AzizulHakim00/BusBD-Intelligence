@@ -90,14 +90,16 @@ public class AssistantService {
                   + " payments. Do not reveal internal IDs except useful booking references. Stay"
                   + " within transit, booking and support topics. Use list_routes to resolve"
                   + " unfamiliar place names. A tool error means the lookup failed, not that no"
-                  + " departures exist. If search returns journeys, include their actual times and"
-                  + " fares in the user's language. Use concise plain text and short bullets rather"
-                  + " than Markdown tables. Cancellation policy percentages and cutoffs are exact:"
-                  + " never add tiers or promise a refund when online cancellation is closed."));
+                  + " departures exist. Search results are displayed directly from tool data by the"
+                  + " application. Do not reinterpret their dates, times or fares. Use concise"
+                  + " plain text and short bullets rather than Markdown tables. Cancellation policy"
+                  + " percentages and cutoffs are exact: never add tiers or promise a refund when"
+                  + " online cancellation is closed."));
       messages.addAll(existing.messages());
       messages.add(Map.of("role", "user", "content", text));
       List<Map<String, Object>> used = new ArrayList<>();
       List<Map<String, Object>> proposals = new ArrayList<>();
+      List<Map<String, Object>> journeys = new ArrayList<>();
       for (int turn = 0; turn < 4; turn++) {
         JsonNode response = provider.complete(messages, toolDefinitions());
         if (!response.path("tool_calls").isArray() || response.path("tool_calls").isEmpty()) {
@@ -105,6 +107,7 @@ public class AssistantService {
           if (reply.isEmpty())
             throw new ResponseStatusException(
                 HttpStatus.SERVICE_UNAVAILABLE, "AI returned no answer. Try a shorter question.");
+          if (!journeys.isEmpty()) reply = journeyReply(text, journeys);
           existing.messages().add(Map.of("role", "user", "content", text));
           existing.messages().add(Map.of("role", "assistant", "content", reply));
           while (existing.messages().size() > 12) existing.messages().removeFirst();
@@ -124,7 +127,9 @@ public class AssistantService {
               "policy",
               used.stream().anyMatch(tool -> "cancellation_policy".equals(tool.get("name")))
                   ? bookings.cancellationPolicy()
-                  : Map.of());
+                  : Map.of(),
+              "journeys",
+              journeys);
         }
         Map<String, Object> assistant =
             mapper.convertValue(response, new TypeReference<LinkedHashMap<String, Object>>() {});
@@ -150,6 +155,14 @@ public class AssistantService {
                         : "Tool could not complete this request. Check the route, date or selected"
                             + " trip.");
           }
+          if ("search_trips".equals(name) && result instanceof List<?> found) {
+            for (Object value : found) {
+              if (!(value instanceof Map<?, ?>) || journeys.size() >= 30) continue;
+              Map<String, Object> journey =
+                  mapper.convertValue(value, new TypeReference<LinkedHashMap<String, Object>>() {});
+              if (!journeys.contains(journey)) journeys.add(journey);
+            }
+          }
           used.add(Map.of("name", name, "checkedAt", Instant.now()));
           try {
             messages.add(
@@ -169,6 +182,40 @@ public class AssistantService {
           HttpStatus.SERVICE_UNAVAILABLE,
           "The assistant needs a simpler request to finish. Please narrow the route or question.");
     }
+  }
+
+  private String journeyReply(String question, List<Map<String, Object>> journeys) {
+    boolean bangla = question.codePoints().anyMatch(c -> c >= 0x0980 && c <= 0x09ff);
+    StringBuilder reply =
+        new StringBuilder(
+            bangla
+                ? "যাচাইকৃত বাসের সময়সূচি — বাংলাদেশ সময় (২৪ ঘণ্টা):\n"
+                : "Verified scheduled departures — Bangladesh time (24-hour):\n");
+    for (Map<String, Object> journey : journeys) {
+      reply.append("\n**").append(journey.getOrDefault("operator", "Bus")).append("**\n");
+      if (journey.get("origin") != null && journey.get("destination") != null)
+        reply
+            .append(journey.get("origin"))
+            .append(" → ")
+            .append(journey.get("destination"))
+            .append('\n');
+      journeyLine(reply, bangla ? "যাত্রা" : "Departure", journey.get("departureLocal"));
+      journeyLine(reply, bangla ? "পৌঁছানো" : "Arrival", journey.get("arrivalLocal"));
+      if (journey.get("fare") != null)
+        journeyLine(reply, bangla ? "ভাড়া" : "Fare", "৳" + journey.get("fare"));
+      journeyLine(reply, bangla ? "বোর্ডিং" : "Boarding", journey.get("boardingPoint"));
+      journeyLine(reply, bangla ? "নামার স্থান" : "Drop-off", journey.get("droppingPoint"));
+    }
+    return reply
+        .append(
+            bangla
+                ? "\nআসন নিশ্চিত করতে বুকিং পেজে যাচাই করুন।"
+                : "\nCheck current seat availability on the booking page before confirming.")
+        .toString();
+  }
+
+  private void journeyLine(StringBuilder reply, String label, Object value) {
+    if (value != null) reply.append(label).append(": ").append(value).append('\n');
   }
 
   private Object tool(

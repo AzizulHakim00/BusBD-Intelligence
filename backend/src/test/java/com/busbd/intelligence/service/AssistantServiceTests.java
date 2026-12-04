@@ -37,7 +37,7 @@ class AssistantServiceTests {
         .thenReturn(
             mapper.readTree(
                 "{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"call1\",\"type\":\"function\",\"function\":{\"name\":\"search_trips\",\"arguments\":\"{\\\"origin\\\":\\\"Dhaka\\\",\\\"destination\\\":\\\"Sylhet\\\",\\\"date\\\":\\\"2026-12-05\\\"}\"}}]}"),
-            mapper.readTree("{\"content\":\"Test Bus costs ৳1200.\"}"));
+            mapper.readTree("{\"content\":\"Test Bus costs ৳9999 and arrives at 1 AM.\"}"));
     var service =
         new AssistantService(
             provider,
@@ -47,7 +47,14 @@ class AssistantServiceTests {
             mock(TrackingService.class),
             mock(AssistantActions.class));
     var result = service.chat(null, "Find a trip", null);
-    assertEquals("Test Bus costs ৳1200.", result.get("reply"));
+    String reply = result.get("reply").toString();
+    assertTrue(reply.contains("Test Bus"));
+    assertTrue(reply.contains("৳1200"));
+    assertTrue(reply.contains("Departure: 2026-12-05 04:30"));
+    assertTrue(reply.contains("Arrival: 2026-12-05 13:10"));
+    assertTrue(reply.contains("Bangladesh time (24-hour)"));
+    assertFalse(reply.contains("9999"));
+    assertFalse(reply.contains("1 AM"));
     verify(data).trips("Dhaka", "Sylhet", java.time.LocalDate.of(2026, 12, 5), 0, 30);
     var calls = org.mockito.ArgumentCaptor.forClass(List.class);
     verify(provider, times(2)).complete(calls.capture(), anyList());
@@ -67,7 +74,17 @@ class AssistantServiceTests {
     when(data.routes())
         .thenReturn(List.of(new RoutePlan("Dhaka", "Chattogram", 264, "Dhaka,Chattogram")));
     when(data.trips("ঢাকা", "চট্টগ্রাম", java.time.LocalDate.of(2026, 12, 5), 0, 30))
-        .thenReturn(List.of(Map.of("operator", "Actual Bus", "fare", 1600)));
+        .thenReturn(
+            List.of(
+                Map.of(
+                    "operator",
+                    "Actual Bus",
+                    "fare",
+                    1600,
+                    "departureTime",
+                    java.time.OffsetDateTime.parse("2026-12-04T22:30:00Z"),
+                    "arrivalTime",
+                    java.time.OffsetDateTime.parse("2026-12-05T07:10:00Z"))));
     var catalog =
         mapper.valueToTree(
             Map.of(
@@ -109,7 +126,9 @@ class AssistantServiceTests {
                                     "২০২৬-১২-০৫")))))));
     when(provider.complete(anyList(), anyList()))
         .thenReturn(
-            catalog, search, mapper.valueToTree(Map.of("content", "Actual Bus costs ৳1600.")));
+            catalog,
+            search,
+            mapper.valueToTree(Map.of("content", "ভাড়া ৳9999; রাত ১টায় পৌঁছাবে।")));
     var service =
         new AssistantService(
             provider,
@@ -120,6 +139,10 @@ class AssistantServiceTests {
             mock(AssistantActions.class));
     var result = service.chat(null, "বাংলায় বাস খুঁজুন", null);
     assertTrue(result.get("reply").toString().contains("1600"));
+    assertTrue(result.get("reply").toString().contains("যাত্রা: 2026-12-05 04:30"));
+    assertTrue(result.get("reply").toString().contains("পৌঁছানো: 2026-12-05 13:10"));
+    assertFalse(result.get("reply").toString().contains("9999"));
+    assertFalse(result.get("reply").toString().contains("রাত ১টায়"));
     verify(data).routes();
     verify(data).trips("ঢাকা", "চট্টগ্রাম", java.time.LocalDate.of(2026, 12, 5), 0, 30);
     verify(provider, times(3)).complete(anyList(), anyList());
