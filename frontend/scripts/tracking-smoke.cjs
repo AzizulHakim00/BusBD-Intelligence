@@ -63,6 +63,10 @@ const server = createServer(async (req, res) => {
         return Promise.resolve({ interrupted: false });
       };
     });
+    await page.context().grantPermissions(["geolocation"]);
+    await page
+      .context()
+      .setGeolocation({ latitude: 23.815, longitude: 90.419, accuracy: 20 });
     let chatMode = "malformed";
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -116,7 +120,7 @@ const server = createServer(async (req, res) => {
             body: '{"error":"Provider temporarily unavailable"}',
           });
         if (chatMode === "slow")
-          return new Promise((resolve) => setTimeout(resolve, 1200))
+          return new Promise((resolve) => setTimeout(resolve, 2400))
             .then(() =>
               r.fulfill({
                 status: 200,
@@ -129,7 +133,8 @@ const server = createServer(async (req, res) => {
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
-            reply: 'Checked the **current policy**. <img src=x onerror="alert(1)">',
+            reply:
+              'Checked the **current policy**. <img src=x onerror="alert(1)">',
             toolsUsed: [
               {
                 name: "cancellation_policy",
@@ -149,6 +154,29 @@ const server = createServer(async (req, res) => {
           }),
         });
       }
+      if (path.startsWith("/api/tracking/trips/"))
+        return r.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            route: {
+              coordinates: [
+                [23.8103, 90.4125],
+                [23.8093, 90.4125],
+                [23.46, 91.18],
+                [22.94, 91.4],
+                [22.3569, 91.7832],
+              ],
+              stops: [
+                { name: "Dhaka", latitude: 23.8103, longitude: 90.4125 },
+                { name: "Chattogram", latitude: 22.3569, longitude: 91.7832 },
+              ],
+              roadMatched: true,
+              distanceKm: 264.5,
+              source: "OSRM / OpenStreetMap snapshot",
+            },
+          }),
+        });
       if (path === "/api/tracking/locations") {
         requests++;
         return r.fulfill({
@@ -179,7 +207,54 @@ const server = createServer(async (req, res) => {
     await markers.nth(1).waitFor();
     assert.equal(errors.length, 0, errors.join("\n"));
     assert.equal(await markers.count(), 2);
-    assert.equal(await page.locator(".bus-map-glyph svg").count(), 2);
+    assert.equal(await page.locator(".bus-model-vehicle").count(), 2);
+    await page.locator(".tracking-road-route").waitFor();
+    await page
+      .getByRole("button", { name: "My location", exact: true })
+      .click();
+    await page.locator(".tracking-user-location").waitFor();
+    await page.getByText("Your location ±20 m", { exact: false }).waitFor();
+    await page.getByRole("button", { name: "Hide location" }).click();
+    assert.equal(await page.locator(".tracking-user-location").count(), 0);
+    await page
+      .getByRole("button", { name: "Follow bus", exact: false })
+      .click();
+    const box = await page.locator(".leaflet-container").boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2, {
+      steps: 5,
+    });
+    await page.mouse.up();
+    const beforeMove = await markers.first().boundingBox();
+    reports = [report("1", 23.8093), report("2", 23.9)];
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await page.waitForTimeout(900);
+    const duringMove = await markers.first().boundingBox();
+    assert(
+      Math.abs(duringMove.y - beforeMove.y) > 1,
+      "The bus did not visibly move between GPS reports",
+    );
+    await page.getByRole("button", { name: "Full route", exact: true }).click();
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "geolocation", {
+        configurable: true,
+        value: {
+          watchPosition(_success, error) {
+            queueMicrotask(() => error({ code: 1 }));
+            return 1;
+          },
+          clearWatch() {},
+        },
+      }),
+    );
+    await page
+      .getByRole("button", { name: "My location", exact: true })
+      .click();
+    await page
+      .getByText("Location permission was declined.", { exact: false })
+      .waitFor();
+    assert.equal(await page.locator(".leaflet-container").count(), 1);
     const traffic = new URL(
       await page
         .getByRole("link", { name: "Google traffic" })
@@ -293,9 +368,42 @@ const server = createServer(async (req, res) => {
     assert.equal(await page.locator(".smart-message.user").count(), 1);
     chatMode = "slow";
     await page.getByLabel("Your question").fill("Check another trip");
+    const idleInput = await page.getByLabel("Your question").boundingBox();
+    const pageScroll = await page.evaluate(() => scrollY);
     await page.getByRole("button", { name: "Send message" }).click();
-    await page.getByRole("button", { name: "Stop", exact: true }).click();
-    await page.waitForTimeout(1500);
+    const stop = page.getByRole("button", { name: "Stop", exact: true });
+    await stop.waitFor();
+    const busyInput = await page.getByLabel("Your question").boundingBox();
+    assert.equal(
+      Math.round(idleInput.width),
+      Math.round(busyInput.width),
+      "Stop squeezed the input",
+    );
+    assert.equal(
+      await page.evaluate(() => scrollY),
+      pageScroll,
+      "Thinking scrolled the page outside the assistant",
+    );
+    for (const width of [340, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      const panel = await page
+        .getByRole("dialog", { name: "BusBD AI assistant" })
+        .boundingBox();
+      const control = await stop.boundingBox();
+      const input = await page.getByLabel("Your question").boundingBox();
+      assert(
+        control.x >= input.x + input.width &&
+          control.x + control.width <= panel.x + panel.width,
+        "Stop escaped the composer",
+      );
+      assert(
+        Math.abs(control.y - input.y) < 2,
+        "Stop and input were misaligned",
+      );
+    }
+    await page.screenshot({ path: "/tmp/busbd-thinking-layout.png" });
+    await stop.click();
+    await page.waitForTimeout(2600);
     assert.equal(
       await page.getByText("Late cancelled response", { exact: true }).count(),
       0,
@@ -316,6 +424,15 @@ const server = createServer(async (req, res) => {
     await page.evaluate(() => {
       AbortSignal.timeout = window.busbdOriginalTimeout;
     });
+    chatMode = "good";
+    const enterReply = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/assistant/chat") &&
+        r.request().method() === "POST",
+    );
+    await page.getByLabel("Your question").fill("Check with Enter");
+    await page.getByLabel("Your question").press("Enter");
+    assert.equal((await enterReply).status(), 200);
     await page.getByRole("button", { name: "Close assistant" }).click();
     let blockChunk = true;
     await page.route("**/assets/LiveMapV23-*.js", (r) =>
@@ -361,7 +478,7 @@ const server = createServer(async (req, res) => {
     assert(sw.controller);
     assert(!sw.keys.includes("busbd-shell-old-test"));
     console.log(
-      "PASS: map pins and polling, Google traffic URL, GPS failures, malformed saved data, assistant error/retry/stop, chunk-load recovery, service-worker upgrade, mobile and navigation (mocked API).",
+      "PASS: road routes, geolocation and permission refusal, smooth 3D bus movement, fixed thinking/Stop layout at four widths, map pins and polling, Google traffic URL, GPS failures, malformed saved data, assistant error/retry/stop, chunk-load recovery, service-worker upgrade, mobile and navigation (mocked API).",
     );
   } finally {
     await browser?.close();

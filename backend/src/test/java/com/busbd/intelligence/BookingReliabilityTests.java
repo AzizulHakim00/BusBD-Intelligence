@@ -37,6 +37,7 @@ class BookingReliabilityTests {
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper mapper;
   @Autowired PlatformTransactionManager transactionManager;
+  @Autowired org.springframework.cache.CacheManager cacheManager;
   Trip trip;
 
   @BeforeEach
@@ -65,6 +66,7 @@ class BookingReliabilityTests {
                           12));
               return null;
             });
+    cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
   }
 
   BookingService.BookingCommand command(SeatLockService.SeatHold h, String email, String provider) {

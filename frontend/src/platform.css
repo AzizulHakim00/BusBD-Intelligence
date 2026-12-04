@@ -302,7 +302,10 @@
 }
 .smart-conversation {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding: 20px;
 }
 .smart-welcome > span {
@@ -385,6 +388,8 @@
   gap: 10px;
   padding: 12px 16px;
   border-top: 1px solid #e0e8dd;
+  flex: 0 0 auto;
+  align-items: center;
 }
 .smart-panel > form input {
   flex: 1;
@@ -400,6 +405,10 @@
   border: 0;
   border-radius: 10px;
   width: 40px;
+  height: 44px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
   font-size: 22px;
   cursor: pointer;
 }
@@ -416,6 +425,33 @@
 .smart-thinking {
   font-size: 12px;
   color: #709477;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+.smart-thinking-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.smart-thinking-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #087f5b;
+  animation: smart-dot 1.2s ease-in-out infinite;
+}
+.smart-thinking-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.smart-thinking-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes smart-dot {
+  50% {
+    opacity: 0.35;
+    transform: translateY(-3px);
+  }
 }
 .journey-orb {
   bottom: 88px !important;
@@ -808,9 +844,257 @@
 .smart-policy small {
   color: #5a7565;
 }
-.smart-stop {
+.smart-panel > form .smart-stop {
   background: #eef4ef !important;
   color: #275b42 !important;
   border: 1px solid #bad1bf !important;
   font-size: 11px;
+}
+.smart-stop span {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+/* Fixed vehicle geometry; Leaflet controls the position of the complete model. */
+.bus-map-pin {
+  width: 68px;
+  height: 84px;
+  filter: drop-shadow(0 4px 5px #0a342c35);
+}
+.bus-map-glyph {
+  position: relative;
+  width: 68px;
+  height: 70px;
+  margin: 0;
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  transform: none;
+  perspective: 300px;
+}
+.bus-map-pin.selected .bus-map-glyph {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.bus-ground-shadow {
+  position: absolute;
+  inset: 11px 8px 9px;
+  border-radius: 50%;
+  background: #0a254026;
+  filter: blur(3px);
+}
+.bus-map-pin.selected .bus-ground-shadow {
+  box-shadow: 0 0 0 5px #0ba57624;
+}
+.bus-model-heading {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+.bus-model-vehicle {
+  position: absolute;
+  left: 20px;
+  top: 8px;
+  width: 28px;
+  height: 54px;
+  transform-style: preserve-3d;
+  transform: rotateX(38deg);
+}
+.bus-face {
+  display: block;
+  position: absolute;
+  backface-visibility: visible;
+  border: 1px solid #065842;
+}
+.bus-roof {
+  inset: 0;
+  background: linear-gradient(90deg, #39d6a7, #b9f7df 40%, #32c99b);
+  border-radius: 5px;
+  transform: translateZ(10px);
+  box-shadow: inset 0 0 0 2px #fff;
+  overflow: hidden;
+}
+.bus-windshield {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 3px;
+  height: 10px;
+  background: linear-gradient(130deg, #123c52, #32718a 65%, #8fc4d4);
+  border-radius: 4px 4px 2px 2px;
+  border: 1px solid #0a354b;
+}
+.bus-roof-hatch {
+  position: absolute;
+  top: 20px;
+  left: 7px;
+  width: 12px;
+  height: 8px;
+  border: 1px solid #0e896c;
+  border-radius: 3px;
+  background: #c6fae8;
+}
+.bus-roof b {
+  position: absolute;
+  bottom: 7px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: #096148;
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 10px;
+}
+.bus-side-left,
+.bus-side-right {
+  top: 0;
+  width: 10px;
+  height: 54px;
+  transform: rotateY(-90deg);
+  transform-origin: left;
+  border-radius: 3px;
+  background: repeating-linear-gradient(0deg, #e7f7f1 0 5px, #164b5e 6px 12px);
+}
+.bus-side-left {
+  left: 0;
+}
+.bus-side-right {
+  left: 28px;
+  background: repeating-linear-gradient(0deg, #0a8464 0 5px, #103548 6px 12px);
+}
+.bus-front,
+.bus-rear {
+  left: 0;
+  width: 28px;
+  height: 10px;
+  transform: rotateX(90deg);
+  transform-origin: top;
+  background: linear-gradient(
+    90deg,
+    #edf9a5 0 15%,
+    #ecfff5 15% 85%,
+    #edf9a5 85%
+  );
+  border-radius: 3px;
+}
+.bus-front {
+  top: 0;
+}
+.bus-rear {
+  top: 54px;
+  background: linear-gradient(
+    90deg,
+    #ed5d51 0 15%,
+    #087f5b 15% 85%,
+    #ed5d51 85%
+  );
+}
+.bus-wheel {
+  position: absolute;
+  width: 5px;
+  height: 10px;
+  background: #112b36;
+  border: 1px solid #78938e;
+  border-radius: 3px;
+  transform: translateZ(2px);
+}
+.wheel-lf {
+  left: -3px;
+  top: 7px;
+}
+.wheel-rf {
+  right: -3px;
+  top: 7px;
+}
+.wheel-lr {
+  left: -3px;
+  bottom: 7px;
+}
+.wheel-rr {
+  right: -3px;
+  bottom: 7px;
+}
+.bus-map-pin.stale {
+  filter: grayscale(0.65) drop-shadow(0 3px 5px #87612450);
+}
+.bus-map-label {
+  top: 72px;
+  font-weight: 800;
+  border-color: #9bc8b6;
+}
+.tracking-map-controls {
+  max-width: calc(100% - 65px);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.tracking-stop-label {
+  border: 1px solid #d0e0e8;
+  border-radius: 7px;
+  color: #183953;
+  box-shadow: 0 2px 8px #102f4c17;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 7px;
+}
+.tracking-user-legend i {
+  background: #2785f5;
+}
+.tracking-user-legend button {
+  border: 0;
+  color: #087f5b;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 10px;
+}
+.tracking-route-summary {
+  padding: 14px;
+  border: 1px solid #cee0eb;
+  border-radius: 12px;
+  background: #f1f7fc;
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+}
+.tracking-route-summary strong {
+  font-size: 15px;
+}
+.tracking-route-summary > span:not(.eyebrow) {
+  font-size: 11px;
+  color: #46677f;
+}
+.tracking-route-summary small {
+  font-size: 10px;
+  line-height: 1.6;
+  color: #66807c;
+}
+@media (max-width: 600px) {
+  .tracking-map-controls {
+    gap: 5px;
+  }
+  .tracking-map-controls button {
+    padding: 7px 9px;
+    font-size: 10px;
+  }
+  .smart-panel > header {
+    padding: 15px 18px;
+  }
+  .smart-conversation {
+    padding: 16px;
+  }
+}
+
+.tracking-route-retry {
+  display: block;
+  margin-top: 7px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #087f5b;
+  text-decoration: underline;
+  cursor: pointer;
 }

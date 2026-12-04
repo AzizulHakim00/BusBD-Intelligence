@@ -25,13 +25,15 @@ type Message = {
 function AssistantText({ content }: { content: string }) {
   return (
     <p>
-      {content.split(/(\*\*[^*\n]+\*\*)/g).map((part, index) =>
-        part.startsWith("**") && part.endsWith("**") ? (
-          <strong key={index}>{part.slice(2, -2)}</strong>
-        ) : (
-          part
-        ),
-      )}
+      {content
+        .split(/(\*\*[^*\n]+\*\*)/g)
+        .map((part, index) =>
+          part.startsWith("**") && part.endsWith("**") ? (
+            <strong key={index}>{part.slice(2, -2)}</strong>
+          ) : (
+            part
+          ),
+        )}
     </p>
   );
 }
@@ -46,7 +48,7 @@ export default function SmartAssistant({ user }: { user: User | null }) {
   const [enabled, setEnabled] = useState<boolean | null>(null),
     [submitted, setSubmitted] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null),
-    end = useRef<HTMLDivElement>(null);
+    conversation = useRef<HTMLDivElement>(null);
   const pending = useRef<AbortController | null>(null);
   const lastQuestion = useRef("");
   useEffect(
@@ -87,11 +89,14 @@ export default function SmartAssistant({ user }: { user: User | null }) {
     };
   }, [open]);
   useEffect(() => {
-    void end.current?.scrollIntoView?.({
-      behavior: "smooth",
-      block: "nearest",
+    if (!open || !conversation.current) return;
+    void conversation.current.scrollTo({
+      top: conversation.current.scrollHeight,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
     });
-  }, [messages, busy]);
+  }, [messages, busy, error, open]);
   const send = async (e?: FormEvent, prompt?: string) => {
     e?.preventDefault();
     const value = (prompt || text).trim();
@@ -215,7 +220,11 @@ export default function SmartAssistant({ user }: { user: User | null }) {
               ×
             </button>
           </header>
-          <div className="smart-conversation" aria-live="polite">
+          <div
+            ref={conversation}
+            className="smart-conversation"
+            aria-live="polite"
+          >
             {!messages.length && (
               <div className="smart-welcome">
                 <span>✦</span>
@@ -309,6 +318,11 @@ export default function SmartAssistant({ user }: { user: User | null }) {
             ))}
             {busy && (
               <p role="status" className="smart-thinking">
+                <span className="smart-thinking-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
                 Checking BusBD data…
               </p>
             )}
@@ -341,23 +355,8 @@ export default function SmartAssistant({ user }: { user: User | null }) {
                 </button>
               </p>
             )}
-            <div ref={end} />
           </div>
           <form onSubmit={send}>
-            {busy && (
-              <button
-                type="button"
-                className="smart-stop"
-                onClick={() => {
-                  pending.current?.abort();
-                  pending.current = null;
-                  setBusy(false);
-                  setText(lastQuestion.current);
-                }}
-              >
-                Stop
-              </button>
-            )}
             <label className="sr-only" htmlFor="smart-question">
               Your question
             </label>
@@ -370,12 +369,31 @@ export default function SmartAssistant({ user }: { user: User | null }) {
               placeholder="Ask about your journey…"
               disabled={busy || !enabled}
             />
-            <button
-              disabled={!text.trim() || busy || !enabled}
-              aria-label="Send message"
-            >
-              ↑
-            </button>
+            {busy && pending.current ? (
+              <button
+                type="button"
+                className="smart-stop"
+                aria-label="Stop"
+                title="Stop generating"
+                onClick={() => {
+                  pending.current?.abort();
+                  pending.current = null;
+                  setBusy(false);
+                  setText(lastQuestion.current);
+                }}
+              >
+                <span aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void send()}
+                disabled={!text.trim() || busy || !enabled}
+                aria-label="Send message"
+              >
+                ↑
+              </button>
+            )}
           </form>
           <footer>
             AI can make mistakes. Confirm important details in your ticket.

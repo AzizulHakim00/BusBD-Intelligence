@@ -40,6 +40,33 @@ jobs:
           chmod +x infrastructure/full-smoke-test.sh
           BUSBD_SMOKE_PROGRESS_LOG=/tmp/busbd-smoke-progress.log infrastructure/full-smoke-test.sh http://127.0.0.1:8080
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install browser test dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Cache browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install headless browser
+        working-directory: frontend
+        timeout-minutes: 4
+        run: |
+          npx playwright install-deps chromium
+          npx playwright install --only-shell chromium
+
+      - name: Verify passenger, admin and driver through the real interface
+        working-directory: frontend
+        env:
+          BUSBD_BASE_URL: http://127.0.0.1:8080
+        run: npm run test:live
+
       - name: Capture application diagnostics
         if: always()
         run: docker logs busbd-full-smoke > /tmp/busbd-full-smoke.log 2>&1 || true

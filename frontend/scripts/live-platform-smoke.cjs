@@ -1,6 +1,7 @@
 // Run only against an isolated seeded demo: this test creates and cancels a booking.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+let failurePage;
 (async () => {
   const base = process.env.BUSBD_BASE_URL || "http://127.0.0.1:8080";
   const browser = await chromium.launch({
@@ -12,8 +13,14 @@ const assert = require("node:assert/strict");
   });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1050 },
+    permissions: ["geolocation"],
+    geolocation: { latitude: 23.8103, longitude: 90.4125, accuracy: 20 },
   });
+  await context.addInitScript(() =>
+    localStorage.setItem("busbd_driver_gps_queue", "null"),
+  );
   const page = await context.newPage();
+  failurePage = page;
   page.setDefaultTimeout(20000);
   const dateSearches = [];
   page.on("response", (r) => {
@@ -36,6 +43,19 @@ const assert = require("node:assert/strict");
   await page
     .getByRole("heading", { name: "My account", exact: true })
     .waitFor();
+  await page
+    .getByLabel("Emergency contact", { exact: true })
+    .fill("+8801800000011");
+  await page.getByRole("button", { name: "Save profile", exact: true }).click();
+  await page
+    .getByText("Profile and emergency contact saved.", { exact: true })
+    .waitFor();
+  await page.reload();
+  await page.getByLabel("Emergency contact", { exact: true }).waitFor();
+  assert.equal(
+    await page.getByLabel("Emergency contact", { exact: true }).inputValue(),
+    "+8801800000011",
+  );
   await page.getByRole("button", { name: "BusBD home" }).click();
   await page.locator(".search-panel input[type=date]").fill(tomorrow);
   await page
@@ -76,6 +96,22 @@ const assert = require("node:assert/strict");
   await page.getByRole("button", { name: "My trips", exact: true }).click();
   await page.waitForURL("**/account");
   await page.getByText(booking.reference, { exact: true }).waitFor();
+  await page.getByAltText("QR ticket " + booking.reference).waitFor();
+  assert(
+    await page
+      .getByAltText("QR ticket " + booking.reference)
+      .evaluate((img) => img.complete && img.naturalWidth > 0),
+  );
+  await page
+    .getByPlaceholder("Paste the BBDT signed token")
+    .fill(booking.ticketToken);
+  await page
+    .getByRole("button", { name: "Verify ticket", exact: true })
+    .click();
+  await page
+    .locator(".v23-verify pre")
+    .filter({ hasText: '"travelAllowed": true' })
+    .waitFor();
   const cancellation = page.waitForResponse(
     (r) =>
       r.url().includes("/cancel") && r.request().method() === "POST" && r.ok(),
@@ -86,6 +122,34 @@ const assert = require("node:assert/strict");
     .click();
   assert.equal((await (await cancellation).json()).refundStatus, "SIMULATED");
   await page.getByText("CANCELLED", { exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: "Verify ticket", exact: true })
+    .click();
+  await page
+    .locator(".v23-verify pre")
+    .filter({ hasText: '"travelAllowed": false' })
+    .waitFor();
+  const tripState = await context.request.get(
+    base + "/api/tracking/trips/" + booking.tripId,
+  );
+  assert.notEqual(
+    (await tripState.json()).status,
+    "CANCELLED",
+    "Cancelling a booking cancelled the bus trip",
+  );
+  const supportMessage = "Browser support verification " + Date.now();
+  await page.getByRole("button", { name: "Support", exact: true }).click();
+  await page.getByLabel("Email", { exact: true }).fill("passenger@busbd.local");
+  await page.getByRole("combobox").selectOption("Refund");
+  await page.getByLabel("Message", { exact: true }).fill(supportMessage);
+  await page.getByRole("button", { name: "Submit case", exact: false }).click();
+  await page
+    .getByText(
+      "Support case submitted. Our support workspace has received your message.",
+      { exact: true },
+    )
+    .waitFor();
+  await page.goto(base + "/account");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL("**/login");
   await page.getByRole("button", { name: "Demo Admin" }).click();
@@ -135,6 +199,35 @@ const assert = require("node:assert/strict");
     .getByRole("status")
     .filter({ hasText: "Saved successfully" })
     .waitFor();
+  await page
+    .locator(".workspace-nav")
+    .getByRole("button", { name: "Support", exact: true })
+    .click();
+  const supportRow = page
+    .locator("tbody tr")
+    .filter({ hasText: supportMessage });
+  await supportRow.waitFor();
+  await supportRow.getByRole("combobox").selectOption("RESOLVED");
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Status updated." })
+    .waitFor();
+  await page.reload();
+  await page
+    .locator(".workspace-nav")
+    .getByRole("button", { name: "Support", exact: true })
+    .click();
+  assert.equal(
+    await page
+      .locator("tbody tr")
+      .filter({ hasText: supportMessage })
+      .getByRole("combobox")
+      .inputValue(),
+    "RESOLVED",
+  );
+  console.log(
+    "PASS: profile persistence, QR verification, cancelled-ticket rejection, support submission and admin resolution",
+  );
   if (process.env.BUSBD_TEST_LIVE_AI === "true") {
     await page.getByRole("button", { name: "Ask BusBD", exact: false }).click();
     const chat = page.waitForResponse(
@@ -169,6 +262,72 @@ const assert = require("node:assert/strict");
     assert(/[\u0980-\u09ff]/.test(ba.reply));
     console.log("PASS: live Groq tool loop in English and Bangla");
   }
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await page.waitForURL("**/login");
+  await page
+    .getByLabel("Email address", { exact: true })
+    .fill("driver@busbd.local");
+  await page.getByLabel("Password", { exact: true }).fill("Driver123!");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("**/driver");
+  const started = page.waitForResponse(
+    (r) => r.url().endsWith("/start") && r.request().method() === "POST",
+  );
+  await page
+    .getByRole("button", { name: "Start journey", exact: true })
+    .click();
+  const driverTrip = await (await started).json();
+  assert.equal(driverTrip.status, "IN_PROGRESS");
+  const gps = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/tracking/locations") &&
+      r.request().method() === "POST",
+  );
+  await page
+    .getByRole("button", { name: "Share phone GPS", exact: true })
+    .click();
+  assert.equal((await (await gps).json()).simulation, false);
+  await page.waitForTimeout(9000);
+  const positions = await (
+    await context.request.get(base + "/api/tracking/locations")
+  ).json();
+  assert.equal(
+    positions.find((p) => p.busId === driverTrip.busId).simulation,
+    false,
+    "Simulator overwrote driver GPS",
+  );
+  await context.setOffline(true);
+  await context.setGeolocation({
+    latitude: 23.8098,
+    longitude: 90.413,
+    accuracy: 15,
+  });
+  await page.getByRole("button", { name: /Retry 1 queued points/ }).waitFor();
+  await context.setOffline(false);
+  const synced = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/tracking/locations") &&
+      r.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: /Retry 1 queued points/ }).click();
+  assert.equal((await synced).status(), 200);
+  await page
+    .getByText("Offline GPS queue synchronized.", { exact: true })
+    .waitFor();
+  await page
+    .getByLabel("Message", { exact: true })
+    .fill("Browser test incident; no passenger emergency.");
+  await page
+    .getByRole("button", { name: "Report incident", exact: true })
+    .click();
+  await page
+    .getByText("Incident reported to operations.", { exact: true })
+    .waitFor();
+  await page.getByRole("button", { name: "End journey", exact: true }).click();
+  await page.getByText("Journey completed.", { exact: true }).waitFor();
+  console.log(
+    "PASS: driver login, start/end, phone GPS, simulator isolation, offline queue/retry and incidents",
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base + "/login");
   assert(
@@ -181,7 +340,8 @@ const assert = require("node:assert/strict");
     "PASS: real Redis/DB browser journey, date search, hold timer, QR booking, cancellation/refund, admin fleet/route/departure creation, mobile layout and no JavaScript errors",
   );
   await browser.close();
-})().catch((e) => {
+})().catch(async (e) => {
+  await failurePage?.screenshot({path:"/tmp/busbd-interface-failure.png",fullPage:true}).catch(()=>undefined);
   console.error(e);
   process.exit(1);
 });

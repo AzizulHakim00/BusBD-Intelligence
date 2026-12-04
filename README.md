@@ -67,3 +67,17 @@ GitHub CI checks frontend builds, browser auth regressions, backend tests with R
 ## Hosting
 
 The existing application is deployed to Render. `render.yaml` also describes a fresh web/PostgreSQL/Redis deployment with generated signing secrets and deployment after checks pass. Supply AI keys through service environment variables; never commit them. The Blueprint matches the existing Oregon resources; review the plan before adopting resources or changing regions. The free PostgreSQL instance expires on 2 January 2027 and must be upgraded or migrated before then for a lasting public demo.
+
+### Route tracking and location
+
+The map displays bundled OSRM/OpenStreetMap road snapshots for Dhaka–Chattogram, Dhaka–Cox's Bazar and Dhaka–Sylhet, with reverse directions supported. Each JSON in `backend/src/main/resources/tracking-routes/` records its source URL and retrieval date. Road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. These snapshots are route guides, not current road-closure or traffic feeds. Other configured stops use an explicitly labelled approximate guide; unknown places never receive an invented route.
+
+“My location” requests browser permission and displays an accuracy circle. Passenger coordinates remain on the device and are removed with “Hide location.” GPS reports arrive every few seconds; the lightweight CSS 3D bus model moves smoothly between reported points and follows the known road geometry when appropriate. It stops extrapolating when updates stop, and respects reduced-motion settings. Google traffic opens separately through a Maps URL.
+
+The demo simulator advances gradually along the road at its reported speed. Driver reports are stored with their actual source, and fresh driver GPS takes precedence over simulation.
+
+### Interface regression checks
+
+`npm --prefix frontend run test:tracking` covers road routes, location permission/refusal, moving bus models, GPS failures, cached-session recovery, assistant Stop/retry/timeout and composer alignment at 340, 390, 768 and 1440 pixels. `npm --prefix frontend run test:auth` covers the dedicated login/register pages and demo roles.
+
+Run `BUSBD_BASE_URL=http://localhost:8080 npm --prefix frontend run test:live` against an isolated seeded demo. This test creates and cancels bookings, verifies QR tickets, saves a profile, submits/resolves support, creates admin records, and exercises driver start/end, GPS, offline synchronization and incident reporting. CI runs it with real Redis and the packaged application.

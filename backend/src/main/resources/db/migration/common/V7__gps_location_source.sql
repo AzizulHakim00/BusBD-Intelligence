@@ -1,0 +1,1 @@
+ALTER TABLE vehicle_locations ADD COLUMN simulation BOOLEAN NOT NULL DEFAULT FALSE;
