@@ -98,6 +98,7 @@ jobs:
           working-directory: frontend/android
           script: |
             ./gradlew --no-daemon :app:connectedDebugAndroidTest
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -n com.azizulhakim.busbd/.MainActivity
             sleep 5
             adb exec-out screencap -p > app/build/reports/BusBD-Android-emulator.png
@@ -142,6 +143,7 @@ jobs:
           sleep 12
           xcrun simctl io "$SIMULATOR_ID" screenshot "$RUNNER_TEMP/BusBD-iPhone-simulator.png"
           ditto -c -k --sequesterRsrc --keepParent ios/build/Build/Products/Debug-iphonesimulator/App.app "$RUNNER_TEMP/BusBD-iOS-simulator.zip"
+          xcrun simctl shutdown "$SIMULATOR_ID"
       - name: Save iOS simulator app and screenshot
         uses: actions/upload-artifact@v4
         with:

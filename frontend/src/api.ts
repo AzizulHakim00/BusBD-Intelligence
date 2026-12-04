@@ -24,6 +24,7 @@ export const invalidateReads = () => {
 export const saveToken = (value: string | null) => {
   invalidateReads();
   storeSession(value);
+  window.dispatchEvent(new CustomEvent("busbd:session-unavailable", { detail: false }));
 };
 
 export async function request<T>(
