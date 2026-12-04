@@ -7,7 +7,7 @@ The `mobile-apps` branch adds Capacitor native applications to the existing Reac
 - Android Studio project, iOS Xcode project with Swift Package Manager dependencies, BusBD icons and launch screens.
 - Phone navigation for Search, Track, My trips and Tools, plus Admin or Drive for the appropriate role.
 - Full-page login/register and Demo Passenger/Admin access, search, seat selection, holds, simulated payment, tickets, cancellation, support and Ask BusBD.
-- Native location permissions, clipboard, external-link browser, connection status, keyboard handling, haptics and Android Back handling.
+- Native ticket sharing, location permissions, clipboard, external-link browser, connection status, keyboard handling, haptics and Android Back handling.
 - Authentication tokens stored in iOS Keychain or encrypted Android Keystore-backed storage. Tokens are not stored in native WebView localStorage. A storage failure is reported and leaves only an in-memory session.
 - Passenger location stays on the device. Authenticated drivers can explicitly send GPS while the app is open. Backgrounding stops location watches; drivers must restart sharing after returning. There is no background-location service.
 - `busbd://tracking`, `busbd://account`, `busbd://trips`, `busbd://support` and role-protected operational deep links.

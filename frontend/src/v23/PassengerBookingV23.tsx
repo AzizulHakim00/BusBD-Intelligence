@@ -1,3 +1,5 @@
+import { isNative } from '../mobile/platform'
+import { shareJourney } from '../mobile/device'
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import type { BookingView, PassengerInput, Seat, Trip, User } from '../types'
@@ -120,7 +122,7 @@ export default function PassengerBookingV23({ user, message, onOpenAccount, init
     <strong>{ticket.reference}</strong><p>{ticket.origin} → {ticket.destination}</p><p>Seats {ticket.seats.join(', ')} · {money(ticket.totalAmount)}</p>
     <div className="v23-receipt"><span>Boarding</span><b>{ticket.boardingPoint}</b><span>Dropping</span><b>{ticket.droppingPoint}</b><span>Payment</span><b>{ticket.paymentReference}</b></div>
     {!user && <button className="primary-action" onClick={onOpenAccount}>Create account to keep this ticket</button>}
-    <button onClick={()=>window.print()}>Print ticket</button><button onClick={() => { if(onDone){onDone();return} setTicket(null); setTrip(null); setSelected([]); setHold(null); idempotency.current=crypto.randomUUID() }}>Back to departures</button>
+    <button onClick={() => { if (!isNative()) { window.print(); return } void shareJourney(`BusBD demo ticket ${ticket.reference}\n${ticket.origin} → ${ticket.destination}\nDeparture: ${new Date(ticket.departureTime).toLocaleString('en-BD', {timeZone:'Asia/Dhaka'})} (Asia/Dhaka)\nSeats: ${ticket.seats.join(', ')}\nBoarding: ${ticket.boardingPoint}\nDropping: ${ticket.droppingPoint}\nPayment is simulated. This is a portfolio demonstration.`).catch(() => message('Ticket sharing was closed. Your ticket is still available.')) }}>{isNative() ? 'Share ticket' : 'Print ticket'}</button><button onClick={() => { if(onDone){onDone();return} setTicket(null); setTrip(null); setSelected([]); setHold(null); idempotency.current=crypto.randomUUID() }}>Back to departures</button>
   </div>
 
   return <div className="v23-booking-flow">

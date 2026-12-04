@@ -38,6 +38,7 @@ public class MobileAppSmokeTest {
             assertTrue("Not running in the native Capacitor runtime", state.optBoolean("native"));
             assertTrue("Secure session storage is not registered", state.optBoolean("secure"));
             assertTrue(state.optString("text").contains("BusBD"));
+            assertFalse("Secure vault initialization failed", state.optString("text").contains("Secure sign-in storage is unavailable"));
             boolean healthy = false;
             for (int retry = 0; retry < 48; retry++) {
                 evaluate(scenario, "if(!window.__busbdHealthPending){window.__busbdHealthPending=true;fetch('https://busbd-intelligence.onrender.com/actuator/health').then(r=>r.json()).then(v=>window.__busbdHealth=v.status).catch(()=>window.__busbdHealth='RETRY').finally(()=>window.__busbdHealthPending=false)}");

@@ -1,6 +1,7 @@
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Clipboard } from '@capacitor/clipboard';
+import { Share } from '@capacitor/share';
 import { Keyboard } from '@capacitor/keyboard';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -13,6 +14,9 @@ export function navigateMobile(path: string) { window.dispatchEvent(new CustomEv
 export async function copyText(value: string) {
   if (isNative()) await Clipboard.write({ string: value });
   else await navigator.clipboard.writeText(value);
+}
+export async function shareJourney(text: string) {
+  await Share.share({ title: 'BusBD journey', text, dialogTitle: 'Share your BusBD ticket' });
 }
 export function tapFeedback() { if (isNative()) void Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined); }
 export async function initializeDevice() {
