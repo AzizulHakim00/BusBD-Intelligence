@@ -16,7 +16,9 @@
     "mobile:ios": "npm run mobile:sync && cap open ios",
     "mobile:check": "node scripts/check-mobile.cjs",
     "test:mobile": "node scripts/mobile-smoke.cjs",
-    "mobile:icons": "node scripts/generate-mobile-icons.cjs"
+    "mobile:icons": "node scripts/generate-mobile-icons.cjs",
+    "mobile:doctor": "node scripts/android-build.cjs --check",
+    "mobile:apk": "node scripts/android-build.cjs"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "8.0.1",

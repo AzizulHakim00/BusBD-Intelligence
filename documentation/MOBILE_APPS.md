@@ -16,6 +16,13 @@ The same demo limitations apply to both platforms: payments/refunds are simulate
 
 ## Download a build
 
+The verified [4 December 2026 build](https://github.com/AzizulHakim00/BusBD-Intelligence/actions/runs/47344462233) passed interface checks, Android compilation/lint/emulator smoke checks, and iOS compilation/simulator launch. Signed-in GitHub users can download:
+
+- [Android development APK ZIP](https://github.com/AzizulHakim00/BusBD-Intelligence/actions/runs/47344462233/artifacts/15844669383)
+- [iOS simulator app and screenshot](https://github.com/AzizulHakim00/BusBD-Intelligence/actions/runs/47344462233/artifacts/15849780812)
+
+These specific downloads expire on 3 January 2027. For newer builds, use the workflow below. The APK is installable on Android; the iOS download is for the Mac simulator only.
+
 Open **Actions → BusBD Mobile Apps** in GitHub and select a successful run for the `mobile-apps` branch. Download artifacts while signed in to GitHub:
 
 | Artifact | Use |
@@ -37,6 +44,7 @@ In PowerShell:
 git clone --branch mobile-apps https://github.com/AzizulHakim00/BusBD-Intelligence.git
 cd BusBD-Intelligence\frontend
 npm ci
+npm run mobile:doctor
 npm run mobile:sync
 npm run mobile:check
 npx cap open android
@@ -44,12 +52,15 @@ npx cap open android
 
 In Android Studio, allow Gradle sync to finish, select a connected Android phone or emulator and click Run. Enable Developer options and USB debugging on a physical Android device.
 
-To build an APK in PowerShell instead:
+To build an APK directly from the `frontend` folder in PowerShell:
 
 ```powershell
-cd android
-.\gradlew.bat assembleDebug
+npm run mobile:apk
 ```
+
+This command checks Node, JDK 21 and Android SDK requirements, builds and syncs the mobile UI, validates native configuration, then builds and lints the Android app. It prints the full APK path when successful. It discovers the standard Windows Android SDK location automatically. It uses a JDK 21 installation from `JAVA_HOME`, your PATH, or Android Studio's bundled runtime if that runtime is version 21; otherwise it tells you what to install. It does not change your saved Windows environment settings. `npm run mobile:doctor` checks prerequisites without building.
+
+If you already cloned this repository, use `git switch mobile-apps` and `git pull --ff-only` before running these commands. Commit or stash any local edits before switching branches.
 
 The file is `frontend/android/app/build/outputs/apk/debug/app-debug.apk`. For a public release, use Android Studio's **Generate Signed App Bundle** with your own release keystore. Keep the keystore and passwords out of Git. CI debug builds are for development and CV demonstrations, not Play Store release signing.
 

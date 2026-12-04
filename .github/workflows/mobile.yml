@@ -73,6 +73,9 @@ jobs:
         working-directory: frontend
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Verify Android build requirements
+        working-directory: frontend
+        run: npm run mobile:doctor
       - name: Build installable Android APK
         working-directory: frontend/android
         run: |
